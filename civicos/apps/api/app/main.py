@@ -288,16 +288,18 @@ def environment_weather(lat: float | None = None, lon: float | None = None,
 @app.get("/v1/environment/aqi")
 def environment_aqi(lat: float | None = None, lon: float | None = None,
                     settings: Settings = Depends(get_settings)) -> dict[str, Any]:
-    """Air quality: nearest station's AQI (US scale, WAQI), pollutant concentrations, and the Indian AQI."""
+    """Air quality: official Indian AQI at the nearest CPCB station, US AQI (WAQI), and pollutant concentrations."""
     la, lo = _location(lat, lon)
     return _live(f"aqi:{la}:{lo}", lambda: env.get_air_quality(_http, settings.openweather_api_key,
-                                                               settings.waqi_token, la, lo))
+                                                               settings.waqi_token, la, lo,
+                                                               settings.cpcb_aqi_url or None, settings.cpcb_aqi_key))
 
 
 @app.get("/v1/environment/stations")
 def environment_stations(settings: Settings = Depends(get_settings)) -> dict[str, Any]:
-    """Every monitoring station in the city with its current AQI (US scale), worst first."""
-    return _live("stations", lambda: env.get_stations(_http, settings.waqi_token))
+    """Every monitoring station in the city with its current AQI, worst first (CPCB India AQI, else WAQI US AQI)."""
+    return _live("stations", lambda: env.get_stations(_http, settings.waqi_token, settings.cpcb_aqi_url or None,
+                                                      settings.cpcb_aqi_key))
 
 
 @app.get("/v1/traffic/live")

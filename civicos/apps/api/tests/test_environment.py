@@ -111,7 +111,7 @@ def test_weather_all_sources_down():
 # --- air quality ---------------------------------------------------------------------------------------------
 def test_aqi_combines_waqi_station_and_openweather_pollutants():
     out = env.get_air_quality(client({"/feed/geo:19.05;72.85/": WAQI_FEED, "/air_pollution": OW_AIR}),
-                              "k", "t", 19.05, 72.85)
+                              "k", "t", 19.05, 72.85, cpcb_url=None)
     assert out["us_aqi"] == {"value": 152, "source": "waqi"}
     assert out["nearest_station"]["station"] == "Bandra, Mumbai" and out["nearest_station"]["attribution"] == ["CPCB"]
     assert out["india_aqi"]["value"] == 114 and out["pollutants"]["source"] == "openweather"
@@ -127,7 +127,7 @@ def test_aqi_without_keys_uses_open_meteo():
 def test_aqi_waqi_error_still_answers():
     bad = {"status": "error", "data": "Invalid key"}
     out = env.get_air_quality(client({"/feed/geo:19.05;72.85/": bad, "/air_pollution": OW_AIR}),
-                              "k", "t", 19.05, 72.85)
+                              "k", "t", 19.05, 72.85, cpcb_url=None)
     assert out["nearest_station"] is None and out["us_aqi"] is None and out["india_aqi"]["value"] == 114
     assert out["errors"] == ["waqi: HTTPError"]
 
@@ -151,3 +151,45 @@ def test_cache_reuses_result_within_ttl():
         return n["calls"]
     assert env.cached("k", fetch) == env.cached("k", fetch) == 1
     assert env.cached("k", fetch, ttl=0) == 2
+
+
+# --- official CPCB AQI (data.gov.in feed via India API) --------------------------------------------------------
+CPCB = {"meta": {"source": {"attribution": "CPCB via data.gov.in"}}, "data": [
+    {"station": "Bandra Kurla Complex, Mumbai - IITM", "latitude": 19.0535, "longitude": 72.8464, "updated": "2026-11-29 18:00",
+     "aqi": 147, "category": "Moderate", "main_pollutant": "PM2.5",
+     "pollutants": {"PM2.5": {"min": 97, "max": 219, "avg": 147}, "OZONE": {"min": 17, "max": 99, "avg": 68}}},
+    {"station": "Navy Nagar-Colaba, Mumbai - IITM", "latitude": 18.897, "longitude": 72.811, "updated": "2026-11-29 18:00",
+     "aqi": 179, "category": "Moderate", "main_pollutant": "PM10", "pollutants": {}},
+    {"station": "Kurla, Mumbai - MPCB", "latitude": 19.0863, "longitude": 72.8888, "updated": "2026-11-27 09:00",
+     "aqi": 300, "category": "Poor", "main_pollutant": "PM10", "pollutants": {}},          # two days behind: stale
+    {"station": "No reading", "latitude": 19.1, "longitude": 72.9, "updated": "2026-11-29 18:00", "aqi": None},
+]}
+
+
+def test_official_cpcb_aqi_from_nearest_fresh_station():
+    out = env.get_air_quality(client({"/v1/air-quality": CPCB, "/air_pollution": OW_AIR}), "k", None, 19.08, 72.88,
+                              cpcb_url="https://api.example/v1/air-quality")
+    ia = out["india_aqi"]
+    # Kurla is nearest but stale, so the nearest fresh station (BKC) answers
+    assert ia["source"] == "cpcb" and ia["value"] == 147 and ia["station"].startswith("Bandra Kurla")
+    assert ia["dominant"] == "pm2_5" and ia["sub_indices"] == {"pm2_5": 147, "o3": 68}
+    assert out["pollutants"]["source"] == "openweather" and "errors" not in out
+
+
+def test_cpcb_down_falls_back_to_computed_aqi():
+    out = env.get_air_quality(client({"/v1/air-quality": 503, "/air_pollution": OW_AIR}), "k", None, 19.05, 72.85,
+                              cpcb_url="https://api.example/v1/air-quality")
+    assert out["india_aqi"]["source"] == "computed" and out["india_aqi"]["value"] == 114
+    assert out["errors"] == ["cpcb: HTTPStatusError"]
+
+
+def test_stations_prefer_cpcb_and_drop_stale_and_empty():
+    out = env.get_stations(client({"/v1/air-quality": CPCB}), None, cpcb_url="https://api.example/v1/air-quality")
+    assert out["source"] == "cpcb" and out["scale"] == "India AQI"
+    assert [s["aqi"] for s in out["stations"]] == [179, 147]
+
+
+def test_stations_fall_back_to_waqi_when_cpcb_fails():
+    out = env.get_stations(client({"/v1/air-quality": 500, "/v2/map/bounds": WAQI_BOUNDS}), "t",
+                           cpcb_url="https://api.example/v1/air-quality")
+    assert out["source"] == "waqi" and out["errors"] == ["cpcb: HTTPStatusError"]

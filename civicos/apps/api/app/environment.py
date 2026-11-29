@@ -17,6 +17,7 @@ from __future__ import annotations
 import threading
 import time
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Callable
 
 import httpx
@@ -279,9 +280,77 @@ def get_weather(client: httpx.Client, openweather_key: str | None, lat: float, l
     return {"location": {"lat": lat, "lon": lon}, **out, **({"fallback_reason": errors} if errors else {})}
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# Official Indian AQI per station: CPCB's real-time feed on data.gov.in, served as JSON by India API (api.dharun.dev).
+# Its per-pollutant min/avg/max are CPCB sub-indices (the AQI is the largest), not concentrations.
+
+CPCB_AQI_URL = "https://api.dharun.dev/v1/air-quality"
+CPCB_STALE_HOURS = 6
+_CPCB_POLLUTANT = {"PM2.5": "pm2_5", "PM10": "pm10", "NO2": "no2", "SO2": "so2", "CO": "co", "OZONE": "o3", "NH3": "nh3"}
+
+
+def _parse_ist(text):
+    try:
+        return datetime.strptime(str(text), "%Y-%m-%d %H:%M")
+    except (TypeError, ValueError):
+        return None
+
+
+def cpcb_stations(client: httpx.Client, url: str = CPCB_AQI_URL, key: str | None = None) -> dict[str, Any]:
+    """Every CPCB station in the city with its official AQI; stations far behind the newest reading are flagged stale."""
+    headers = {"authorization": f"Bearer {key}"} if key else {}
+    r = client.get(url, params={"city": CITY["name"]}, headers=headers, timeout=TIMEOUT)
+    r.raise_for_status()
+    body = r.json()
+    rows = body.get("data") or []
+    stamps = [t for t in (_parse_ist(x.get("updated")) for x in rows) if t]
+    newest = max(stamps) if stamps else None
+    out = []
+    for x in rows:
+        aqi = _num(x.get("aqi"))
+        if aqi is None or x.get("latitude") is None:
+            continue
+        t = _parse_ist(x.get("updated"))
+        out.append({
+            "name": x.get("station"), "lat": x["latitude"], "lon": x["longitude"], "aqi": aqi,
+            "category": x.get("category") or category(aqi),
+            "dominant": _CPCB_POLLUTANT.get(x.get("main_pollutant"), x.get("main_pollutant")),
+            "updated": x.get("updated"),
+            "stale": bool(newest and t and (newest - t).total_seconds() > CPCB_STALE_HOURS * 3600),
+            "sub_indices": {_CPCB_POLLUTANT.get(k, k.lower()): v.get("avg")
+                            for k, v in (x.get("pollutants") or {}).items() if isinstance(v, dict)},
+        })
+    if not out:
+        raise EnvironmentError_("no CPCB stations reported")
+    source = (body.get("meta") or {}).get("source") or {}
+    return {"stations": out, "attribution": source.get("attribution") or "CPCB via data.gov.in (GODL-India)"}
+
+
+def _nearest(stations: list[dict[str, Any]], lat: float, lon: float) -> dict[str, Any] | None:
+    fresh = [s for s in stations if not s["stale"]] or stations
+    return min(fresh, key=lambda s: (s["lat"] - lat) ** 2 + ((s["lon"] - lon) * 0.946) ** 2, default=None)
+
+
 def get_air_quality(client: httpx.Client, openweather_key: str | None, waqi_token: str | None,
-                    lat: float, lon: float) -> dict[str, Any]:
+                    lat: float, lon: float, cpcb_url: str | None = CPCB_AQI_URL,
+                    cpcb_key: str | None = None) -> dict[str, Any]:
     errors: list[str] = []
+
+    # 1. official Indian AQI from the nearest CPCB station
+    official = None
+    if cpcb_url:
+        try:
+            feed = cached("cpcb:stations", lambda: cpcb_stations(client, cpcb_url, cpcb_key))
+            st = _nearest(feed["stations"], lat, lon)
+            if st:
+                official = {"value": st["aqi"], "category": st["category"], "dominant": st["dominant"],
+                            "sub_indices": st["sub_indices"], "station": st["name"], "updated": st["updated"],
+                            "source": "cpcb", "attribution": feed["attribution"],
+                            "note": "Official CPCB AQI at the nearest station."}
+        except (httpx.HTTPError, KeyError, ValueError, TypeError, EnvironmentError_) as e:
+            errors.append(f"cpcb: {type(e).__name__}")
+
+    # 2. US-scale AQI from the nearest WAQI station
     station = None
     if waqi_token:
         try:
@@ -289,6 +358,7 @@ def get_air_quality(client: httpx.Client, openweather_key: str | None, waqi_toke
         except (httpx.HTTPError, KeyError, ValueError, TypeError) as e:
             errors.append(f"waqi: {type(e).__name__}")
 
+    # 3. pollutant concentrations (ug/m3) at the point
     pollutants = None
     if openweather_key:
         try:
@@ -301,26 +371,41 @@ def get_air_quality(client: httpx.Client, openweather_key: str | None, waqi_toke
         except (httpx.HTTPError, KeyError, ValueError, TypeError) as e:
             errors.append(f"open-meteo: {type(e).__name__}")
 
-    if station is None and pollutants is None:
+    if official is None and station is None and pollutants is None:
         raise EnvironmentError_("; ".join(errors) or "no air-quality source available")
 
+    computed = india_aqi(pollutants["components"]) if pollutants else None
+    if computed:
+        computed["source"] = "computed"
     us = station["aqi"] if station else (pollutants or {}).get("us_aqi")
     return {
         "location": {"lat": lat, "lon": lon},
+        # the official station figure when CPCB answers; otherwise computed from concentrations (indicative)
+        "india_aqi": official or computed,
         "us_aqi": {"value": us, "source": "waqi" if station else (pollutants or {}).get("source")} if us is not None else None,
-        "india_aqi": india_aqi(pollutants["components"]) if pollutants else None,
         "pollutants": pollutants,
         "nearest_station": station,
         **({"errors": errors} if errors else {}),
     }
 
 
-def get_stations(client: httpx.Client, waqi_token: str | None) -> dict[str, Any]:
+def get_stations(client: httpx.Client, waqi_token: str | None, cpcb_url: str | None = CPCB_AQI_URL,
+                 cpcb_key: str | None = None) -> dict[str, Any]:
+    """Stations worst first: CPCB with the Indian AQI when available, else WAQI on the US scale."""
+    errors = []
+    if cpcb_url:
+        try:
+            feed = cached("cpcb:stations", lambda: cpcb_stations(client, cpcb_url, cpcb_key))
+            live = sorted((s for s in feed["stations"] if not s["stale"]), key=lambda s: -s["aqi"])
+            return {"city": CITY["name"], "source": "cpcb", "scale": "India AQI", "count": len(live),
+                    "stations": [{"uid": s["name"], **s} for s in live], "attribution": feed["attribution"]}
+        except (httpx.HTTPError, KeyError, ValueError, TypeError, EnvironmentError_) as e:
+            errors.append(f"cpcb: {type(e).__name__}")
     if not waqi_token:
-        raise EnvironmentError_("station readings need WAQI_TOKEN")
+        raise EnvironmentError_("; ".join(errors + ["station readings need WAQI_TOKEN"]))
     try:
         stations = waqi_stations(client, waqi_token)
     except (httpx.HTTPError, KeyError, ValueError, TypeError) as e:
-        raise EnvironmentError_(f"waqi: {type(e).__name__}") from e
+        raise EnvironmentError_("; ".join(errors + [f"waqi: {type(e).__name__}"])) from e
     return {"city": CITY["name"], "source": "waqi", "scale": "US EPA AQI", "count": len(stations),
-            "stations": stations}
+            "stations": stations, **({"errors": errors} if errors else {})}

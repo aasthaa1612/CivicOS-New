@@ -12,6 +12,11 @@ const CATEGORY_COLOR = {
   Severe: "#a3333d",
 };
 
+const catColor = (name) => {
+  const key = Object.keys(CATEGORY_COLOR).find((k) => k.toLowerCase() === String(name ?? "").toLowerCase());
+  return key ? CATEGORY_COLOR[key] : "var(--color-muted)";
+};
+
 const POLLUTANT_LABEL = { pm2_5: "PM2.5", pm10: "PM10", no2: "NO₂", o3: "O₃", co: "CO", so2: "SO₂", nh3: "NH₃" };
 
 const num = (v, digits = 0) => (v == null || Number.isNaN(Number(v)) ? "—" : Number(v).toFixed(digits));
@@ -41,7 +46,7 @@ export function LiveConditions({ city }) {
         status: "ready",
         aqi: aqi.status === "fulfilled" ? aqi.value : null,
         weather: weather.status === "fulfilled" ? weather.value : null,
-        stations: stations.status === "fulfilled" ? stations.value.stations : [],
+        stations: stations.status === "fulfilled" ? stations.value : null,
       });
     });
     const t = setTimeout(() => setTick((n) => n + 1), 10 * 60 * 1000); // the API refreshes every 10 minutes
@@ -86,9 +91,15 @@ export function LiveConditions({ city }) {
   );
 }
 
-function Ready({ aqi, weather, stations }) {
+const cleanStation = (name) => name?.replace(/, Mumbai(, India)?( - (IITM|MPCB|BMC))?$/, "");
+const usColor = (v) => (v > 200 ? "var(--color-status-critical)" : v > 150 ? "var(--color-status-serious)" : v > 100 ? "var(--color-status-warning)" : "var(--color-status-good)");
+
+function Ready({ aqi, weather, stations: feed }) {
   const india = aqi?.india_aqi;
-  const color = CATEGORY_COLOR[india?.category] ?? "var(--color-muted)";
+  const official = india?.source === "cpcb";
+  const stations = feed?.stations ?? [];
+  const indiaScale = feed?.source === "cpcb";
+  const color = catColor(india?.category);
   const c = weather?.current;
   const comps = aqi?.pollutants?.components ?? {};
   const next = (weather?.forecast ?? []).slice(0, 6);
@@ -106,7 +117,10 @@ function Ready({ aqi, weather, stations }) {
                 {india.category}
               </span>
             </p>
-            <p className="mt-1 text-xs text-faint">Main pollutant: {POLLUTANT_LABEL[india.dominant] ?? india.dominant}</p>
+            <p className="mt-1 text-xs text-faint">
+              Main pollutant: {POLLUTANT_LABEL[india.dominant] ?? india.dominant}
+              {official ? <> · CPCB, {cleanStation(india.station)}{india.updated ? `, ${india.updated.slice(11)}` : ""}</> : null}
+            </p>
           </>
         ) : (
           <p className="mt-2 text-sm text-muted">Not enough pollutant data.</p>
@@ -114,7 +128,7 @@ function Ready({ aqi, weather, stations }) {
         {aqi?.us_aqi ? (
           <p className="mt-3 text-xs text-muted">
             US AQI <span className="font-semibold text-ink tabular-nums">{aqi.us_aqi.value}</span>
-            {aqi.nearest_station ? <> · {aqi.nearest_station.station?.replace(/, Mumbai, India$/, "")}</> : null}
+            {aqi.nearest_station ? <> · {cleanStation(aqi.nearest_station.station)}</> : null}
           </p>
         ) : null}
         <dl className="mt-3 grid grid-cols-4 gap-2 border-t border-line pt-3">
@@ -125,7 +139,9 @@ function Ready({ aqi, weather, stations }) {
             </div>
           ))}
         </dl>
-        <p className="mt-2 text-[11px] text-faint">µg/m³. {india?.note}</p>
+        <p className="mt-2 text-[11px] text-faint">
+          Concentrations in µg/m³ at the city centre. {official ? "AQI: official CPCB figure at the nearest station." : india?.note}
+        </p>
       </div>
 
       {/* Weather */}
@@ -163,15 +179,15 @@ function Ready({ aqi, weather, stations }) {
       {/* Stations */}
       <div className="rounded-lg border border-line p-4">
         <p className="flex items-center gap-1 text-xs font-medium text-muted">
-          <Thermometer className="size-3" aria-hidden="true" /> Worst monitoring stations now (US AQI)
+          <Thermometer className="size-3" aria-hidden="true" /> Worst monitoring stations now ({indiaScale ? "India AQI" : "US AQI"})
         </p>
         {stations.length ? (
           <ol className="mt-2 space-y-1.5">
             {stations.slice(0, 6).map((s) => (
               <li key={s.uid} className="flex items-center justify-between gap-2 text-sm">
-                <span className="truncate">{s.name?.replace(/, Mumbai, India$/, "")}</span>
-                <span className="font-semibold tabular-nums" style={{ color: s.aqi > 200 ? "var(--color-status-critical)" : s.aqi > 150 ? "var(--color-status-serious)" : s.aqi > 100 ? "var(--color-status-warning)" : "var(--color-status-good)" }}>
-                  {s.aqi}
+                <span className="truncate">{cleanStation(s.name)}</span>
+                <span className="shrink-0 font-semibold tabular-nums" style={{ color: indiaScale ? catColor(s.category) : usColor(s.aqi) }}>
+                  {s.aqi}{indiaScale ? <span className="ml-1 text-[11px] font-normal">{s.category}</span> : null}
                 </span>
               </li>
             ))}
@@ -180,7 +196,9 @@ function Ready({ aqi, weather, stations }) {
           <p className="mt-2 text-sm text-muted">Station readings are unavailable.</p>
         )}
         <p className="mt-3 text-[11px] text-faint">
-          Live: CPCB/MPCB stations via WAQI, weather via {weather?.source === "open-meteo" ? "Open-Meteo" : "OpenWeather"}. Updates every 10 minutes.
+          {feed?.count ? `${feed.count} stations reporting. ` : ""}
+          Air quality: {indiaScale || official ? "CPCB monitoring stations via data.gov.in (Government Open Data License – India)" : "CPCB/MPCB stations via WAQI"};
+          weather: {weather?.source === "open-meteo" ? "Open-Meteo" : "OpenWeather"}. Updates every 10 minutes.
         </p>
       </div>
     </div>

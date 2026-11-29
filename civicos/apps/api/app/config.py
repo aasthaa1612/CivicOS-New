@@ -54,6 +54,9 @@ class Settings(BaseSettings):
     # Live weather and air quality (app/environment.py). Both optional: without them Open-Meteo (no key) is used.
     openweather_api_key: str | None = None   # home.openweathermap.org/api_keys
     waqi_token: str | None = None            # aqicn.org/data-platform/token/ - station AQI
+    # Official CPCB AQI per station (the data.gov.in feed as JSON). Free, no key needed; set to "" to turn it off.
+    cpcb_aqi_url: str | None = "https://api.dharun.dev/v1/air-quality"
+    cpcb_aqi_key: str | None = None          # optional, api.dharun.dev/keys (higher rate limit)
     # Live traffic (app/traffic_live.py): corridor speeds, incidents and the map overlay. developer.tomtom.com
     tomtom_api_key: str | None = None
 
