@@ -16,7 +16,7 @@ from . import accounts
 from . import environment as env
 from . import traffic_live
 from .assistant.orchestrator import answer_question
-from .auth import User, current_officer, current_user
+from .auth import User, current_officer, current_user, in_organization
 from .config import Settings, get_settings
 from .data import SqlData
 from .db import as_user, get_engine
@@ -177,6 +177,13 @@ def complaint_analyse(complaint_id: str, user: User = Depends(current_user), tok
                       settings: Settings = Depends(get_settings)) -> dict[str, Any]:
     """Category by meaning, duplicates by meaning within 150 m, and a photo check, recorded as suggestions.
     Anyone who can see the complaint (its submitter, or staff) may run it; the web app calls it on submission."""
+    if not user.org_id:  # a resident: work in the municipality their complaint was filed with
+        with as_user(user) as conn:
+            org = conn.execute(text("select organization_id::text from complaints where id = cast(:id as uuid)"),
+                               {"id": complaint_id}).scalar()
+        if not org:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Complaint not found.")
+        user = in_organization(user, org)
     try:
         a = complaint_ai.analyse_complaint(user, token, complaint_id, settings, get_embedder(), get_vision())
     except LookupError as e:
@@ -350,7 +357,7 @@ class RegisterIn(BaseModel):
 
 
 class JoinIn(BaseModel):
-    org: str = Field(min_length=1, max_length=120)
+    org: str | None = Field(default=None, max_length=120)   # no longer needed: residents pick it per complaint
     full_name: str = Field(min_length=1, max_length=120)
     email: str = Field(max_length=254)
     password: str = Field(min_length=8, max_length=128)
@@ -386,7 +393,7 @@ def account_organizations(sb: accounts.SupabaseAdmin = Depends(_admin)) -> dict[
 
 @app.post("/v1/accounts/join", status_code=201)
 def account_join(body: JoinIn, sb: accounts.SupabaseAdmin = Depends(_admin)) -> dict[str, Any]:
-    """Resident sign-up into the chosen municipality."""
+    """Resident sign-up. No municipality: residents choose one on each complaint."""
     return {"user_id": _account(lambda: accounts.join_as_citizen(sb, body.org, body.full_name, body.email,
                                                                  body.password))}
 

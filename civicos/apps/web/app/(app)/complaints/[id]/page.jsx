@@ -21,9 +21,10 @@ export default async function ComplaintPage({ params, searchParams }) {
     if (!/^[0-9a-f-]{36}$/i.test(id))
         notFound();
     const supabase = await createClient();
+    const resident = session.role === "citizen";
     const [{ data }, reportsRes] = await Promise.all([
-        supabase.rpc("complaint_detail", { p_id: id }),
-        supabase.rpc("complaint_reports", { p_complaint: id }),
+        supabase.rpc(resident ? "my_complaint_detail" : "complaint_detail", { p_id: id }),
+        resident ? Promise.resolve({ data: [] }) : supabase.rpc("complaint_reports", { p_complaint: id }),
     ]);
     const reports = reportsRes.data ?? [];
     const d = data;
@@ -49,7 +50,7 @@ export default async function ComplaintPage({ params, searchParams }) {
           <SeverityBadge severity={c.severity} provisional={!c.severity_confirmed}/>
         </div>
         <p className="mt-1 text-sm text-muted">
-          {c.category ?? "Uncategorised"} · {c.ward ?? "Ward not given"} · reported {when(c.created_at)}
+          {c.municipality ? `${c.municipality} · ` : ""}{c.category ?? "Uncategorised"} · {c.ward ?? "Ward not given"} · reported {when(c.created_at)}
           {c.citizen ? ` by ${c.citizen}` : ""}
         </p>
       </div>

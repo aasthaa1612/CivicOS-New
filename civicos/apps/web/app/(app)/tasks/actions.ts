@@ -37,6 +37,10 @@ export async function taskAction(formData: FormData) {
   const { error } = await supabase.rpc("task_action", {
     p_id: id, p_action: text(formData, "action"), p_assignee: orNull(text(formData, "assignee")),
   });
+  const backTo = String(formData.get("back") ?? "");
+  if (backTo.startsWith("/") && !backTo.startsWith("//")) {
+    redirect(`${backTo}${backTo.includes("?") ? "&" : "?"}${error ? `error=${encodeURIComponent(error.message)}` : "done=task"}`);
+  }
   redirect(`/tasks/${id}${error ? `?error=${encodeURIComponent(error.message)}` : ""}`);
 }
 

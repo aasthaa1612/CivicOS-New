@@ -74,8 +74,8 @@ export default function AppLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-line bg-panel/80 px-4 backdrop-blur-md md:px-6 print:hidden">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="truncate text-sm font-medium">{org?.name ?? "Organization"}</span>
-            <Badge tone="accent">{org?.plan_code ?? "free"}</Badge>
+            <span className="truncate text-sm font-medium">{orgId ? org?.name ?? "Organization" : "CivicOS for residents"}</span>
+            {orgId ? <Badge tone="accent">{org?.plan_code ?? "free"}</Badge> : <Badge>Resident</Badge>}
           </div>
           <span className="hidden sm:inline-flex"><Badge>Published data only</Badge></span>
           <button

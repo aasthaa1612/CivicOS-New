@@ -12,7 +12,7 @@ function Submit() {
     </button>);
 }
 /** Report form. Clicking the map drops a pin and picks the ward the pin falls in; the ward can also be chosen by hand. */
-export function ReportForm({ action, categories, wards, zones }) {
+export function ReportForm({ action, categories, wards, zones, org = null }) {
     const container = useRef(null);
     const mapRef = useRef(null);
     const markerRef = useRef(null);
@@ -92,6 +92,7 @@ export function ReportForm({ action, categories, wards, zones }) {
           <span className="mt-1 block text-xs text-muted">JPEG, PNG or WebP, up to 5 MB. Visible to municipal staff.</span>
         </label>
 
+        {org ? (<><input type="hidden" name="org" value={org.id}/><input type="hidden" name="org_slug" value={org.slug}/></>) : null}
         <input type="hidden" name="lon" value={point?.lon ?? ""}/>
         <input type="hidden" name="lat" value={point?.lat ?? ""}/>
         <Submit />

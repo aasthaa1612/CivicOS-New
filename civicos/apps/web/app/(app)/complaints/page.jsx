@@ -11,7 +11,8 @@ export default async function ComplaintsPage({ searchParams }) {
     const sp = await searchParams;
     const status = typeof sp.status === "string" && STATUSES.includes(sp.status) ? sp.status : null;
     const supabase = await createClient();
-    const { data, error } = await supabase.rpc("complaint_list", { p_status: status });
+    const resident = session.role === "citizen";
+    const { data, error } = await supabase.rpc(resident ? "my_complaints" : "complaint_list", { p_status: status });
     const d = data ?? { counts: {}, rows: [] };
     const total = Object.values(d.counts).reduce((a, n) => a + (n ?? 0), 0);
     const staff = session.role === "city_admin" || session.role === "dept_officer";
@@ -24,7 +25,7 @@ export default async function ComplaintsPage({ searchParams }) {
             {staff
             ? "Reports submitted through CivicOS. Suggested category and priority are advisory until you assign the complaint."
             : session.role === "citizen"
-                ? "Problems you have reported and where each one stands."
+                ? "Every problem you have reported, in any municipality, and where each one stands."
                 : "Complaints assigned to you. Start work, then mark them resolved."}
           </p>
         </div>
@@ -51,6 +52,7 @@ export default async function ComplaintsPage({ searchParams }) {
               <tr>
                 <th className="px-4 py-2.5 font-medium">Reference</th>
                 <th className="px-4 py-2.5 font-medium">Problem</th>
+                {resident ? <th className="px-4 py-2.5 font-medium">Municipality</th> : null}
                 <th className="px-4 py-2.5 font-medium">Ward</th>
                 <th className="px-4 py-2.5 font-medium">Priority</th>
                 <th className="px-4 py-2.5 font-medium">Status</th>
@@ -67,8 +69,9 @@ export default async function ComplaintsPage({ searchParams }) {
                     <span className="block text-ink">{r.category ?? "Uncategorised"}</span>
                     <span className="block truncate text-xs text-muted">{r.description}</span>
                   </td>
+                  {resident ? <td className="px-4 py-3 align-top text-muted">{r.municipality}</td> : null}
                   <td className="px-4 py-3 align-top text-muted">{r.ward ?? "—"}</td>
-                  <td className="px-4 py-3 align-top"><SeverityBadge severity={r.severity} provisional={!r.severity_confirmed}/></td>
+                  <td className="px-4 py-3 align-top"><SeverityBadge severity={r.severity} provisional={resident ? false : !r.severity_confirmed}/></td>
                   <td className="px-4 py-3 align-top">
                     <StatusBadge status={r.status}/>
                     {r.assignee ? <span className="mt-1 block text-[11px] text-muted">{r.assignee}</span> : null}

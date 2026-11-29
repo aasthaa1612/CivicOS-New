@@ -130,16 +130,18 @@ def list_organizations(sb: SupabaseAdmin) -> list[dict[str, str]]:
     return sb.select("organizations", {"select": "slug,name", "status": "eq.active", "order": "name"})
 
 
-def join_as_citizen(sb: SupabaseAdmin, slug: str, full_name: str, email: str, password: str) -> str:
+def join_as_citizen(sb: SupabaseAdmin, slug: str | None, full_name: str, email: str, password: str) -> str:
+    """Resident sign-up. Residents belong to no single municipality: they choose one on each complaint. A slug is still
+    accepted from older clients and is checked, but the account is not tied to it."""
     full_name = full_name.strip()
-    if not slug.strip() or not full_name:
+    if not full_name:
         raise AccountError("All fields are required.")
     email = _clean(email, password)
-    orgs = sb.select("organizations", {"select": "id", "slug": f"eq.{slug.strip()}", "status": "eq.active"})
-    if not orgs:
-        raise AccountError("That municipality was not found.", 404)
+    if slug and slug.strip():
+        if not sb.select("organizations", {"select": "id", "slug": f"eq.{slug.strip()}", "status": "eq.active"}):
+            raise AccountError("That municipality was not found.", 404)
     return _user_with_row(sb, email, password, full_name, lambda uid: sb.insert("users", {
-        "id": uid, "organization_id": orgs[0]["id"], "role": "citizen", "full_name": full_name, "email": email}))
+        "id": uid, "organization_id": None, "role": "citizen", "full_name": full_name, "email": email}))
 
 
 def add_team_member(sb: SupabaseAdmin, org_id: str, full_name: str, email: str, password: str, role: str,

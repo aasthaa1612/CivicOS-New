@@ -5,6 +5,7 @@ import { BarSeriesChart, ChartCard, EmptyChart, LineSeriesChart } from "@/compon
 import { AqiGrid, Funnel, HealthIndex, KpiCard, Stat } from "@/components/dashboard/panels";
 import { FilterBar } from "@/components/filter-bar";
 import { LiveConditions } from "@/components/dashboard/live-conditions";
+import { MunicipalityPicker, pickOrg } from "@/components/municipality-picker";
 import { OpsStrip } from "@/components/ops/ops-strip";
 import { PrintButton } from "@/components/print-button";
 import { requireSession } from "@/lib/auth";
@@ -16,17 +17,36 @@ export const metadata = { title: "Dashboard" };
 const SWM = "Solid Waste Management (SWM)";
 export default async function DashboardPage({ searchParams }) {
     const session = await requireSession();
-    const filters = parseFilters(await searchParams);
+    const sp = await searchParams;
+    const filters = parseFilters(sp);
     const supabase = await createClient();
-    const [{ data, error }, zones, city, ops] = await Promise.all([
-        supabase.rpc("dashboard_data", { p_year: filters.year, p_zone: filters.zone, p_issue: filters.issue }),
-        supabase.from("city_zones").select("id, name").order("code"),
-        supabase.from("cities").select("name").limit(1).maybeSingle(),
-        supabase.rpc("ops_summary"), // null when there is no operations data or the user cannot see it
-    ]);
+    // residents belong to no single municipality: they choose whose public dashboard to view
+    const resident = session.role === "citizen";
+    let orgs = null, org = null, data = null, error = null, zones = { data: [] }, city = { data: null }, ops = { data: null };
+    if (resident) {
+        orgs = (await supabase.rpc("org_directory")).data ?? [];
+        org = pickOrg(orgs, typeof sp?.org === "string" ? sp.org : null);
+        if (org) {
+            const r = await supabase.rpc("citizen_dashboard", { p_org: org.id, p_year: filters.year, p_zone: filters.zone, p_issue: filters.issue });
+            data = r.data?.data ?? null; error = r.error;
+            zones = { data: r.data?.zones ?? [] }; city = { data: r.data?.city ? { name: r.data.city } : null };
+        }
+    }
+    else {
+        const res = await Promise.all([
+            supabase.rpc("dashboard_data", { p_year: filters.year, p_zone: filters.zone, p_issue: filters.issue }),
+            supabase.from("city_zones").select("id, name").order("code"),
+            supabase.from("cities").select("name").limit(1).maybeSingle(),
+            supabase.rpc("ops_summary"), // null when there is no operations data or the user cannot see it
+        ]);
+        ({ data, error } = res[0]); zones = res[1]; city = res[2]; ops = res[3];
+    }
     const d = data;
     const cityName = city.data?.name ?? "City";
-    const title = <h1 className="text-2xl font-semibold tracking-tight">City Intelligence Dashboard</h1>;
+    const title = (<div className="space-y-3">
+        <h1 className="text-2xl font-semibold tracking-tight">City Intelligence Dashboard</h1>
+        {resident ? <MunicipalityPicker orgs={orgs} current={org} label="Viewing"/> : null}
+      </div>);
     if (error || !d) {
         return (<div className="mx-auto max-w-6xl space-y-6">
         {title}

@@ -2,7 +2,7 @@
 import "./sidebar.css";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Bot, Building, ClipboardList, Droplets, LayoutDashboard, Lightbulb, Map, MessageSquareWarning, Settings, TrafficCone, Trash2, } from "lucide-react";
+import { BarChart3, Bot, Briefcase, Building, ClipboardList, Droplets, LayoutDashboard, Lightbulb, Map, MessageSquareWarning, Settings, TrafficCone, Trash2, Users, } from "lucide-react";
 import { CURRENT_PHASE } from "@/lib/permissions";
 const ICONS = {
     dashboard: LayoutDashboard,
@@ -17,6 +17,8 @@ const ICONS = {
     analytics: BarChart3,
     settings: Settings,
     platform: Building,
+    work: Briefcase,
+    employees: Users,
 };
 export function SidebarNav({ items }) {
     const pathname = usePathname();

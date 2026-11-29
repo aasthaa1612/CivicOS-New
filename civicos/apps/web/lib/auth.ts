@@ -22,7 +22,8 @@ export async function requireSession(): Promise<Session> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) redirect("/login");
   const meta = (session!.user.app_metadata ?? {}) as Record<string, unknown>;
-  if (!meta.org_id || !meta.role) {
+  // staff belong to one municipality; residents to none (they choose one on each complaint)
+  if (!meta.role || (!meta.org_id && meta.role !== "citizen")) {
     await supabase.auth.signOut();
     redirect(`/login?error=${encodeURIComponent("This account is not linked to a municipality yet.")}`);
   }
@@ -32,7 +33,7 @@ export async function requireSession(): Promise<Session> {
     email: user.email ?? "",
     fullName: String(user.user_metadata?.full_name ?? user.email ?? ""),
     role: meta.role as Role,
-    orgId: String(meta.org_id),
+    orgId: meta.org_id ? String(meta.org_id) : "",
     departmentId: (meta.department_id as string | null) ?? null,
     accessToken: session!.access_token,
   };

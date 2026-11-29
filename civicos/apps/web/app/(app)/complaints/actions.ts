@@ -12,7 +12,12 @@ const orNull = (v: string) => (v === "" ? null : v);
 export async function submitComplaint(formData: FormData) {
   const session = await requireSession();
   const supabase = await createClient();
-  const back: (msg: string) => never = (msg) => redirect(`/complaints/new?error=${encodeURIComponent(msg)}`);
+  // residents choose the municipality on the form; staff report into their own
+  const resident = session.role === "citizen";
+  const org = resident ? text(formData, "org") : session.orgId;
+  const back: (msg: string) => never = (msg) =>
+    redirect(`/complaints/new?${resident && org ? `org=${encodeURIComponent(text(formData, "org_slug"))}&` : ""}error=${encodeURIComponent(msg)}`);
+  if (!org) back("Choose the municipality this problem is in.");
 
   const description = text(formData, "description");
   if (description.length < 10) back("Please describe the problem in at least 10 characters.");
@@ -28,13 +33,14 @@ export async function submitComplaint(formData: FormData) {
       back("The photo must be a JPEG, PNG or WebP image under 5 MB.");
     }
     const ext = photo.type === "image/png" ? "png" : photo.type === "image/webp" ? "webp" : "jpg";
-    const path = `${session.orgId}/${session.userId}/${crypto.randomUUID()}.${ext}`;
+    const path = `${org}/${session.userId}/${crypto.randomUUID()}.${ext}`;
     const { error } = await supabase.storage.from("complaint-photos").upload(path, photo, { contentType: photo.type });
     if (error) photoNote = "&photo=failed"; // the report still goes through without the photo
     else photoPath = path;
   }
 
-  const { data, error } = await supabase.rpc("submit_complaint", {
+  const { data, error } = await supabase.rpc(resident ? "submit_complaint_to" : "submit_complaint", {
+    ...(resident ? { p_org: org } : {}),
     p_category: orNull(text(formData, "category")),
     p_description: description,
     p_zone: orNull(text(formData, "zone")),
@@ -78,6 +84,7 @@ export async function analyseComplaint(formData: FormData) {
 /** Runs one workflow step. The database checks the role and the complaint's state. */
 export async function complaintAction(formData: FormData) {
   await requireSession();
+  const backTo = text(formData, "back");
   const supabase = await createClient();
   const id = text(formData, "id");
   const { error } = await supabase.rpc("complaint_action", {
@@ -88,5 +95,7 @@ export async function complaintAction(formData: FormData) {
     p_severity: orNull(text(formData, "severity")),
     p_category: orNull(text(formData, "category")),
   });
-  redirect(`/complaints/${id}${error ? `?error=${encodeURIComponent(error.message)}` : ""}`);
+  const base = backTo.startsWith("/") && !backTo.startsWith("//") ? backTo : `/complaints/${id}`;
+  const sep = base.includes("?") ? "&" : "?";
+  redirect(`${base}${error ? `${sep}error=${encodeURIComponent(error.message)}` : base === `/complaints/${id}` ? "" : `${sep}done=${encodeURIComponent(text(formData, "action"))}`}`);
 }

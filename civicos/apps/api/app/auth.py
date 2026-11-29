@@ -53,10 +53,19 @@ def decode_token(token: str, settings: Settings) -> dict[str, Any]:
 
 
 def user_from_claims(claims: dict[str, Any]) -> User:
+    """Staff belong to one organization. Residents belong to none (org_id ""): they choose the municipality on each
+    complaint, and the database scopes them per call (see migration 0024)."""
     meta = claims.get("app_metadata") or {}
-    if not meta.get("org_id") or not meta.get("role"):
+    role = meta.get("role")
+    if not role or (not meta.get("org_id") and role != "citizen"):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "This account is not linked to an organization.")
-    return User(id=claims["sub"], email=claims.get("email"), org_id=meta["org_id"], role=meta["role"], claims=claims)
+    return User(id=claims["sub"], email=claims.get("email"), org_id=meta.get("org_id") or "", role=role, claims=claims)
+
+
+def in_organization(user: User, org_id: str) -> User:
+    """The same resident, acting as a member of one municipality (for work on a complaint they reported there)."""
+    meta = {**(user.claims.get("app_metadata") or {}), "org_id": org_id, "role": user.role}
+    return User(id=user.id, email=user.email, org_id=org_id, role=user.role, claims={**user.claims, "app_metadata": meta})
 
 
 def current_user(authorization: str | None = Header(default=None), settings: Settings = Depends(get_settings)) -> User:

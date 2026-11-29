@@ -10,7 +10,10 @@ const ROLES = ["dept_officer", "field_worker"];
 /** A City Administrator adds a staff account to their own organization. The plan's seat limit is enforced by the database. */
 export async function addTeamMember(formData: FormData) {
   const session = await requireSession();
-  const back: (key: "error" | "added", msg: string) => never = (key, msg) => redirect(`/settings?${key}=${encodeURIComponent(msg)}#team`);
+  // the Employees page and Settings -> Team both use this form; return to whichever sent it
+  const from = String(formData.get("back") ?? "") === "/employees" ? "/employees" : "/settings";
+  const back: (key: "error" | "added", msg: string) => never = (key, msg) =>
+    redirect(`${from}?${key}=${encodeURIComponent(msg)}${from === "/settings" ? "#team" : ""}`);
   if (session.role !== "city_admin") back("error", "Only a City Administrator can add team members.");
 
   const fullName = String(formData.get("full_name") ?? "").trim();

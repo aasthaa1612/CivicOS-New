@@ -33,6 +33,8 @@ import InsightsPageRaw from "@/app/(app)/insights/page";
 import AnalyticsPageRaw from "@/app/(app)/analytics/page";
 import SettingsPageRaw from "@/app/(app)/settings/page";
 import AdminPageRaw from "@/app/(app)/admin/page";
+import EmployeePortalRaw from "@/app/(app)/employee/page";
+import EmployeesPageRaw from "@/app/(app)/employees/page";
 
 const DashboardPage = withAsyncPage(DashboardPageRaw);
 const MapPage = withAsyncPage(MapPageRaw);
@@ -52,6 +54,8 @@ const InsightsPage = withAsyncPage(InsightsPageRaw);
 const AnalyticsPage = withAsyncPage(AnalyticsPageRaw);
 const SettingsPage = withAsyncPage(SettingsPageRaw);
 const AdminPage = withAsyncPage(AdminPageRaw);
+const EmployeePortal = withAsyncPage(EmployeePortalRaw);
+const EmployeesPage = withAsyncPage(EmployeesPageRaw);
 
 export default function App() {
   useEffect(() => {
@@ -114,6 +118,8 @@ export default function App() {
         <Route path="/analytics" element={<AnalyticsPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/admin" element={<AdminPage />} />
+        <Route path="/employee" element={<EmployeePortal />} />
+        <Route path="/employees" element={<EmployeesPage />} />
       </Route>
 
       {/* Catch-all */}

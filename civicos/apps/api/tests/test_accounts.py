@@ -80,20 +80,30 @@ def test_register_validates_input_before_calling_supabase(email, password):
     assert fake.calls == []
 
 
-def test_join_links_resident_to_the_organization():
+def test_join_creates_a_resident_of_no_single_municipality():
     fake = FakeSupabase()
-    accounts.join_as_citizen(admin(fake), "mumbai-bmc", "Ravi", "r@x.org", "password1")
-    insert = fake.calls[-1]
-    assert insert[1] == "/rest/v1/users"
-    assert insert[2] == {"id": "user-1", "organization_id": "org-1", "role": "citizen", "full_name": "Ravi",
-                         "email": "r@x.org"}
+    accounts.join_as_citizen(admin(fake), None, "Ravi", "r@x.org", "password1")
+    assert fake.paths() == ["POST /auth/v1/admin/users", "POST /rest/v1/users"]
+    assert fake.calls[-1][2] == {"id": "user-1", "organization_id": None, "role": "citizen", "full_name": "Ravi",
+                                 "email": "r@x.org"}
 
 
-def test_join_unknown_municipality():
+def test_join_still_checks_a_municipality_if_one_is_sent():
     fake = FakeSupabase(orgs=[])
     with pytest.raises(accounts.AccountError) as e:
         accounts.join_as_citizen(admin(fake), "nowhere", "Ravi", "r@x.org", "password1")
     assert e.value.status == 404 and "POST /auth/v1/admin/users" not in fake.paths()
+
+
+def test_resident_without_municipality_is_a_valid_user():
+    from app.auth import in_organization, user_from_claims
+    u = user_from_claims({"sub": "u1", "app_metadata": {"org_id": None, "role": "citizen"}})
+    assert u.org_id == "" and u.role == "citizen"
+    scoped = in_organization(u, "org-7")
+    assert scoped.org_id == "org-7" and scoped.claims["app_metadata"] == {"org_id": "org-7", "role": "citizen"}
+    from fastapi import HTTPException
+    with pytest.raises(HTTPException):
+        user_from_claims({"sub": "u2", "app_metadata": {"org_id": None, "role": "field_worker"}})
 
 
 def test_add_member_rejects_unknown_role_and_uses_callers_org():
