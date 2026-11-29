@@ -262,7 +262,7 @@ function AiPanel({ c, categories }) {
     </section>);
 }
 function StepForm({ id, action, title, button, quiet = false, noteRequired = false, notePlaceholder = "Note (optional)", }) {
-    return (<form action={complaintAction} className="space-y-3 rounded-xl border border-line bg-panel p-5">
+    return (<form action={complaintAction} id={action} className="scroll-mt-20 space-y-3 rounded-xl border border-line bg-panel p-5">
       <h2 className="text-sm font-medium">{title}</h2>
       <input type="hidden" name="id" value={id}/>
       <input type="hidden" name="action" value={action}/>

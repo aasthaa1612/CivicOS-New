@@ -22,7 +22,7 @@ export type NavItem = {
 const STAFF: Role[] = ["super_admin", "city_admin", "dept_officer"];
 
 export const NAV: NavItem[] = [
-  { href: "/employee", label: "My work", icon: "work", roles: ["dept_officer", "field_worker"], phase: 0 },
+  { href: "/employee", label: "My work", icon: "work", roles: ["city_admin", "dept_officer", "field_worker"], phase: 0 },
   { href: "/dashboard", label: "Dashboard", icon: "dashboard", roles: [...STAFF, "field_worker", "citizen"], phase: 0 },
   { href: "/map", label: "City Map", icon: "map", roles: [...STAFF, "field_worker"], phase: 1 },
   { href: "/water", label: "Water", icon: "water", roles: STAFF, phase: 1 },

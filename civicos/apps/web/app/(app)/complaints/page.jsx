@@ -24,7 +24,7 @@ export default async function ComplaintsPage({ searchParams }) {
         .order("role", { ascending: false }).order("full_name")).data ?? []) : [];
     const employees = staffList.filter((u) => u.role !== "city_admin");
     const back = status ? `/complaints?status=${status}` : "/complaints";
-    const DONE = { assign: "Complaint assigned. It now appears in that person's My work." };
+    const DONE = { assign: "Complaint assigned. It now appears in that person's My work.", verify: "Resolution verified. The complaint is closed." };
     const total = Object.values(d.counts).reduce((a, n) => a + (n ?? 0), 0);
     const staff = session.role === "city_admin" || session.role === "dept_officer";
     const heading = session.role === "citizen" ? "My complaints" : session.role === "field_worker" ? "Assigned to me" : "Complaints";
@@ -75,7 +75,7 @@ export default async function ComplaintsPage({ searchParams }) {
                 <th className="px-4 py-2.5 font-medium">Priority</th>
                 <th className="px-4 py-2.5 font-medium">Status</th>
                 <th className="px-4 py-2.5 font-medium">Reported</th>
-                {canAssign ? <th className="px-4 py-2.5 font-medium">Assign to</th> : null}
+                {canAssign ? <th className="px-4 py-2.5 font-medium">Action</th> : null}
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -106,7 +106,16 @@ export default async function ComplaintsPage({ searchParams }) {
                             {staffList.map((u) => <option key={u.id} value={u.id}>{u.full_name} · {ROLE_LABEL[u.role] ?? u.role}</option>)}
                           </select>
                           <button type="submit" className="rounded-lg bg-accent px-2.5 py-1.5 text-xs font-semibold text-accent-ink hover:brightness-110">Assign</button>
-                        </form>) : <span className="text-xs text-faint">—</span>}
+                        </form>) : r.status === "resolved" ? (<div className="flex flex-wrap items-center gap-2">
+                          <form action={complaintAction}>
+                            <input type="hidden" name="id" value={r.id}/>
+                            <input type="hidden" name="action" value="verify"/>
+                            <input type="hidden" name="back" value={back}/>
+                            <button type="submit" className="rounded-lg bg-accent px-2.5 py-1.5 text-xs font-semibold text-accent-ink hover:brightness-110">Verify &amp; close</button>
+                          </form>
+                          <Link href={`/complaints/${r.id}#reopen`} className="rounded-lg border border-line px-2.5 py-1.5 text-xs text-ink hover:bg-raised">Reopen…</Link>
+                        </div>) : r.status === "in_progress" ? <span className="text-xs text-muted">Being worked on</span>
+                        : r.status === "verified" ? <span className="text-xs text-muted">Closed</span> : <span className="text-xs text-faint">—</span>}
                     </td>) : null}
                 </tr>))}
             </tbody>
