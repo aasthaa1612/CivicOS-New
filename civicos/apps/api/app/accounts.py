@@ -6,6 +6,7 @@ did, so the database functions, triggers and plan limits behave exactly the same
 """
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import httpx
@@ -94,13 +95,42 @@ class SupabaseAdmin:
 
 
 # ---------------------------------------------------------------------------------------------------------------
-def _clean(email: str, password: str | None = None) -> str:
+# Same rules as apps/web/lib/validation.ts
+ALLOWED_EMAIL_DOMAINS = ("gmail.com", "outlook.com", "hotmail.com", "live.com", "yahoo.com", "icloud.com")
+ALLOWED_EMAIL_SUFFIXES = (".gov.in", ".nic.in")       # official addresses for municipal staff
+_EMAIL = re.compile(r"^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$")
+
+
+def email_problem(email: str) -> str | None:
     email = email.strip().lower()
-    if "@" not in email or len(email) > 254:
-        raise AccountError("Enter a valid email address.")
-    if password is not None and len(password) < 8:
-        raise AccountError("Password must be at least 8 characters.")
-    return email
+    if len(email) > 254 or not _EMAIL.match(email):
+        return "Enter a valid email address."
+    domain = email.rsplit("@", 1)[1]
+    if domain in ALLOWED_EMAIL_DOMAINS or domain.endswith(ALLOWED_EMAIL_SUFFIXES):
+        return None
+    return "Use a Gmail, Outlook, Hotmail, Live, Yahoo or iCloud address (or an official .gov.in / .nic.in address)."
+
+
+def password_problem(p: str) -> str | None:
+    if len(p) > 72:
+        return "Use at most 72 characters."
+    if any(ch.isspace() for ch in p):
+        return "The password cannot contain spaces."
+    missing = [label for ok, label in (
+        (len(p) >= 8, "at least 8 characters"),
+        (bool(re.search(r"[A-Z]", p)), "an uppercase letter"),
+        (bool(re.search(r"[a-z]", p)), "a lowercase letter"),
+        (bool(re.search(r"\d", p)), "a number"),
+        (bool(re.search(r"[^A-Za-z0-9\s]", p)), "a special character"),
+    ) if not ok]
+    return f"The password needs: {', '.join(missing)}." if missing else None
+
+
+def _clean(email: str, password: str | None = None) -> str:
+    problem = email_problem(email) or (password_problem(password) if password is not None else None)
+    if problem:
+        raise AccountError(problem)
+    return email.strip().lower()
 
 
 def _user_with_row(sb: SupabaseAdmin, email: str, password: str, full_name: str, write_row: Any) -> str:

@@ -7,6 +7,7 @@ import { when } from "@/lib/complaints";
 import { ROLE_LABEL } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { addTeamMember, setMemberDepartment } from "../settings/actions";
+import { PasswordField } from "@/components/password-field";
 
 export const metadata = { title: "Employees" };
 
@@ -98,8 +99,8 @@ export default async function EmployeesPage({ searchParams }) {
           <form action={addTeamMember} className="mt-4 grid gap-3 sm:grid-cols-2">
             <input type="hidden" name="back" value="/employees"/>
             <input name="full_name" required placeholder="Full name" className={input}/>
-            <input name="email" type="email" required placeholder="Work email" className={input}/>
-            <input name="password" type="password" required minLength={8} placeholder="Temporary password (8+ characters)" className={input} autoComplete="new-password"/>
+            <input name="email" type="email" required placeholder="Email (Gmail, Outlook, … or .gov.in)" className={input}/>
+            <div className="sm:row-span-2"><PasswordField label="" placeholder="Temporary password" compact/></div>
             <select name="role" required defaultValue="field_worker" className={input}>
               <option value="field_worker">Field worker</option>
               <option value="dept_officer">Department officer</option>

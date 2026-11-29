@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth";
 import { callApi } from "@/lib/api";
+import { emailProblem, passwordProblem } from "@/lib/validation";
 import { createClient } from "@/lib/supabase/server";
 
 const ROLES = ["dept_officer", "field_worker"];
@@ -21,7 +22,8 @@ export async function addTeamMember(formData: FormData) {
   const password = String(formData.get("password") ?? "");
   const role = String(formData.get("role") ?? "");
   if (!fullName || !email) back("error", "Name and email are required.");
-  if (password.length < 8) back("error", "The temporary password must be at least 8 characters.");
+  const problem = emailProblem(email) ?? passwordProblem(password);
+  if (problem) back("error", problem);
   if (!ROLES.includes(role)) back("error", "Choose a role.");
 
   // created by the API, which holds the service-role key

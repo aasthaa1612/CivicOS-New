@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { acceptInvitation } from "@/app/auth/actions";
 import { createClient } from "@/lib/supabase/client";
+import { passwordProblem } from "@/lib/validation";
+import { PasswordField } from "@/components/password-field";
 const input = "w-full rounded-lg border border-line bg-raised px-3 py-2.5 text-sm text-ink focus:border-accent focus:outline-none";
 /**
  * The invitation link signs the person in. Depending on the Supabase project's settings the session arrives as tokens
@@ -53,8 +55,9 @@ export function AcceptInvitation() {
         const form = new FormData(e.currentTarget);
         const name = String(form.get("full_name") ?? "").trim();
         const password = String(form.get("password") ?? "");
-        if (password.length < 8)
-            return setMessage("The password must be at least 8 characters.");
+        const problem = passwordProblem(password);
+        if (problem)
+            return setMessage(problem);
         setState("saving");
         setMessage(null);
         const supabase = createClient();
@@ -86,10 +89,7 @@ export function AcceptInvitation() {
         <span className="mb-1.5 block font-medium text-ink">Your name</span>
         <input name="full_name" required className={input} autoComplete="name"/>
       </label>
-      <label className="block text-sm">
-        <span className="mb-1.5 block font-medium text-ink">Choose a password</span>
-        <input name="password" type="password" required minLength={8} className={input} autoComplete="new-password"/>
-      </label>
+      <PasswordField label="Choose a password"/>
       {message ? <p role="alert" className="text-sm text-danger">{message}</p> : null}
       <button type="submit" disabled={state === "saving"} className="w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-accent-ink disabled:opacity-60">
         {state === "saving" ? "Joining…" : "Accept and join"}

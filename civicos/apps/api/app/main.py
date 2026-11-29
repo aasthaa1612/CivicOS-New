@@ -352,7 +352,7 @@ class RegisterIn(BaseModel):
     org_name: str = Field(min_length=1, max_length=120)
     full_name: str = Field(min_length=1, max_length=120)
     email: str = Field(max_length=254)
-    password: str = Field(min_length=8, max_length=128)
+    password: str = Field(min_length=8, max_length=72)
     city: str | None = None
 
 
@@ -360,13 +360,13 @@ class JoinIn(BaseModel):
     org: str | None = Field(default=None, max_length=120)   # no longer needed: residents pick it per complaint
     full_name: str = Field(min_length=1, max_length=120)
     email: str = Field(max_length=254)
-    password: str = Field(min_length=8, max_length=128)
+    password: str = Field(min_length=8, max_length=72)
 
 
 class MemberIn(BaseModel):
     full_name: str = Field(min_length=1, max_length=120)
     email: str = Field(max_length=254)
-    password: str = Field(min_length=8, max_length=128)
+    password: str = Field(min_length=8, max_length=72)
     role: str
     department: str | None = None
 

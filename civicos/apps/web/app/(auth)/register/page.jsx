@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button, Card, ErrorNote, Field } from "@/components/ui";
 import { supabase } from "@/lib/supabase/client";
+import { emailProblem, passwordProblem } from "@/lib/validation";
+import { PasswordField } from "@/components/password-field";
 import { publicApi } from "@/lib/api";
 
 export default function RegisterPage() {
@@ -32,8 +34,9 @@ export default function RegisterPage() {
       setSubmitting(false);
       return;
     }
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters.");
+    const problem = emailProblem(email) ?? passwordProblem(password);
+    if (problem) {
+      setError(problem);
       setSubmitting(false);
       return;
     }
@@ -82,16 +85,8 @@ export default function RegisterPage() {
           </span>
         </label>
         <Field label="Your name" name="full_name" autoComplete="name" required />
-        <Field label="Work email" name="email" type="email" autoComplete="email" required />
-        <Field
-          label="Password"
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          minLength={8}
-          hint="At least 8 characters."
-          required
-        />
+        <Field label="Email" name="email" type="email" autoComplete="email" required hint="Gmail, Outlook, Hotmail, Live, Yahoo or iCloud (or an official .gov.in address)." />
+        <PasswordField />
         <Button type="submit" className="w-full" disabled={submitting}>
           {submitting ? "Creating... (up to a minute if the server is waking up)" : "Create workspace"}
         </Button>
