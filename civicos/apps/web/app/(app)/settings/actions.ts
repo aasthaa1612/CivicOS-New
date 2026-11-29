@@ -1,9 +1,8 @@
 "use server";
 
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireSession } from "@/lib/auth";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { callApi } from "@/lib/api";
 import { createClient } from "@/lib/supabase/server";
 
 const ROLES = ["dept_officer", "field_worker"];
@@ -11,7 +10,7 @@ const ROLES = ["dept_officer", "field_worker"];
 /** A City Administrator adds a staff account to their own organization. The plan's seat limit is enforced by the database. */
 export async function addTeamMember(formData: FormData) {
   const session = await requireSession();
-  const back: (key: "error" | "added", msg: string) => never = (key, msg) => redirect(`/settings?${key}=${encodeURIComponent(msg)}`);
+  const back: (key: "error" | "added", msg: string) => never = (key, msg) => redirect(`/settings?${key}=${encodeURIComponent(msg)}#team`);
   if (session.role !== "city_admin") back("error", "Only a City Administrator can add team members.");
 
   const fullName = String(formData.get("full_name") ?? "").trim();
@@ -22,28 +21,16 @@ export async function addTeamMember(formData: FormData) {
   if (password.length < 8) back("error", "The temporary password must be at least 8 characters.");
   if (!ROLES.includes(role)) back("error", "Choose a role.");
 
-  const admin = createAdminClient();
-  const { data: created, error: createError } = await admin.auth.admin.createUser({
-    email, password, email_confirm: true, user_metadata: { full_name: fullName },
-  });
-  if (createError || !created.user) back("error", createError?.message ?? "Could not create the account.");
-
-  const department = String(formData.get("department") ?? "") || null;
-  const { error: rowError } = await admin
-    .from("users")
-    .insert({ id: created.user.id, organization_id: session.orgId, role, full_name: fullName, email, department_id: department });
-  if (rowError) {
-    await admin.auth.admin.deleteUser(created.user.id);
-    back("error", rowError.message);
+  // created by the API, which holds the service-role key
+  let message = "";
+  try {
+    ({ message } = await callApi<{ message: string }>("/v1/team/members", {
+      full_name: fullName, email, password, role, department: String(formData.get("department") ?? "") || null,
+    }));
+  } catch (e) {
+    back("error", e instanceof Error ? e.message : "Could not create the account.");
   }
-  back("added", `${fullName} can now sign in with the password you set.`);
-}
-
-async function siteOrigin(): Promise<string> {
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
-  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  return `${proto}://${host}`;
+  back("added", message);
 }
 
 /**
@@ -53,26 +40,22 @@ async function siteOrigin(): Promise<string> {
  */
 export async function inviteMember(formData: FormData) {
   const session = await requireSession();
-  const back: (key: "error" | "added", msg: string, link?: string) => never = (key, msg, link) =>
+  const back: (key: "error" | "added", msg: string, link?: string | null) => never = (key, msg, link) =>
     redirect(`/settings?${key}=${encodeURIComponent(msg)}${link ? `&link=${encodeURIComponent(link)}` : ""}#team`);
   if (session.role !== "city_admin") back("error", "Only a City Administrator can invite people.");
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const role = String(formData.get("role") ?? "");
   const department = String(formData.get("department") ?? "") || null;
 
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("invitation_create", { p_email: email, p_role: role, p_department: department });
-  if (error) back("error", error.message);
-
-  const admin = createAdminClient();
-  const redirectTo = `${await siteOrigin()}/auth/accept`;
-  const sent = await admin.auth.admin.inviteUserByEmail(email, { redirectTo });
-  if (!sent.error) back("added", `Invitation emailed to ${email}. It is valid for 7 days.`);
-
-  // the email could not be sent (rate limit, or the address already has an account): give the admin a link to share
-  const link = await admin.auth.admin.generateLink({ type: sent.error.message.toLowerCase().includes("already") ? "magiclink" : "invite", email, options: { redirectTo } });
-  if (link.error || !link.data.properties?.action_link) back("error", `The invitation was recorded but no email or link could be made: ${sent.error.message}`);
-  back("added", `The email could not be sent (${sent.error.message}). Share this one-time link with ${email} instead:`, link.data.properties.action_link);
+  let out: { message: string; link: string | null } = { message: "", link: null };
+  try {
+    out = await callApi("/v1/team/invite", {
+      email, role, department, redirect_to: `${window.location.origin}/auth/accept`,
+    });
+  } catch (e) {
+    back("error", e instanceof Error ? e.message : "Could not send the invitation.");
+  }
+  back("added", out.message, out.link);
 }
 
 export async function revokeInvitation(formData: FormData) {

@@ -1,24 +1,25 @@
 "use client";
 import "./page.css";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button, Card, ErrorNote, Field } from "@/components/ui";
 import { supabase } from "@/lib/supabase/client";
-
-// The municipalities available on the platform
-const MUNICIPALITIES = [
-  { slug: "mumbai", name: "Brihanmumbai Municipal Corporation (Mumbai)" },
-];
+import { publicApi } from "@/lib/api";
 
 export default function JoinPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const urlError = searchParams.get("error");
 
-  const [orgs] = useState(MUNICIPALITIES);
+  const [orgs, setOrgs] = useState(null); // null while loading
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(urlError || null);
+  useEffect(() => {
+    publicApi("GET", "/v1/accounts/organizations")
+      .then((r) => setOrgs(r.organizations))
+      .catch((err) => { setOrgs([]); setError(err.message); });
+  }, []);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -42,24 +43,21 @@ export default function JoinPage() {
       return;
     }
 
-    const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
-      email,
-      password,
-      options: { data: { full_name: fullName, org_slug: slug } },
-    });
-
-    if (signUpError) {
-      setError(signUpError.message);
+    // The API creates the account inside the chosen municipality; then sign in here.
+    try {
+      await publicApi("POST", "/v1/accounts/join", { org: slug, full_name: fullName, email, password });
+    } catch (err) {
+      setError(err.message);
       setSubmitting(false);
       return;
     }
 
-    if (signUpData.session) {
-      navigate("/complaints");
-    } else {
-      setError("Account created. Please check your email to confirm, then sign in.");
-      setSubmitting(false);
+    const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+    if (signInError) {
+      navigate(`/login?error=${encodeURIComponent("Account created. Please sign in.")}`);
+      return;
     }
+    navigate("/complaints");
   }
 
   return (
@@ -76,10 +74,11 @@ export default function JoinPage() {
           <select
             name="org"
             required
-            defaultValue="mumbai"
+            disabled={!orgs || orgs.length === 0}
             className="w-full rounded-lg border border-line bg-raised px-3 py-2.5 text-sm text-ink focus:border-accent focus:outline-none"
           >
-            {orgs.map((o) => (
+            {orgs === null ? <option>Loading municipalities...</option> : null}
+            {(orgs || []).map((o) => (
               <option key={o.slug} value={o.slug}>
                 {o.name}
               </option>
@@ -97,7 +96,7 @@ export default function JoinPage() {
           hint="At least 8 characters."
           required
         />
-        <Button type="submit" className="w-full" disabled={submitting}>
+        <Button type="submit" className="w-full" disabled={submitting || !orgs || orgs.length === 0}>
           {submitting ? "Creating account..." : "Create account"}
         </Button>
       </form>

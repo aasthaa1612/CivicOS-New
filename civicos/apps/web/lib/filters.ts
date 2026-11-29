@@ -1,6 +1,10 @@
-export function parseFilters(params = {}) {
+type Param = string | string[] | undefined;
+
+export type Filters = { year: number | null; zone: string | null; issue: string | null };
+
+export function parseFilters(params: Record<string, Param> | null | undefined = {}): Filters {
   const p = params || {};
-  const one = (v) => (Array.isArray(v) ? v[0] : v);
+  const one = (v: Param): string | undefined => (Array.isArray(v) ? v[0] : v);
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
   const year = Number(one(p.year));

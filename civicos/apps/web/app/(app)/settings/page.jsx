@@ -240,7 +240,7 @@ export default async function SettingsPage({ searchParams }) {
             </tbody>
           </table>) : null}
         <pre className="mt-4 overflow-x-auto rounded-lg border border-line bg-base p-3 font-mono text-[11px] leading-relaxed text-muted">{`curl -H "Authorization: Bearer civ_..." \\
-  "https://YOUR-SITE/api/v1/indicators?metric=complaints_registered&year=2025&ward=K/W"`}</pre>
+  "${(process.env.CIVICOS_API_URL || "https://YOUR-API").replace(/\/+$/, "")}/v1/indicators?metric=complaints_registered&year=2025&ward=K/W"`}</pre>
         <p className="mt-2 text-xs text-faint">Leave out <code>metric</code> to list the available metrics.</p>
       </Card>
 

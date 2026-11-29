@@ -12,6 +12,7 @@ import Landing from "@/app/page";
 import LoginPage from "@/app/(auth)/login/page";
 import RegisterPage from "@/app/(auth)/register/page";
 import JoinPage from "@/app/(auth)/join/page";
+import AcceptInvitationPage from "@/app/auth/accept/page";
 
 // App routes wrapped with async adapter
 import DashboardPageRaw from "@/app/(app)/dashboard/page";
@@ -89,6 +90,9 @@ export default function App() {
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/join" element={<JoinPage />} />
       </Route>
+
+      {/* Invitation links from Settings -> Team land here */}
+      <Route path="/auth/accept" element={<AcceptInvitationPage />} />
 
       {/* Authenticated Dashboard & Operations Workspace */}
       <Route element={<AppLayout />}>

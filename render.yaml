@@ -20,12 +20,20 @@ services:
         sync: false
       - key: SUPABASE_ANON_KEY
         sync: false
+      # Secret key (Project Settings -> API Keys): registration, resident sign-up and team invitations
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODEL
         value: gemini-3.8-flash
       - key: GEMINI_EMBEDDING_MODEL
         value: gemini-embedding-001
+      # Live weather and air quality (optional; without them Open-Meteo, which needs no key, is used)
+      - key: OPENWEATHER_API_KEY
+        sync: false
+      - key: WAQI_TOKEN
+        sync: false
       # Separate vector database (optional): Qdrant Cloud. Leave VECTOR_STORE as pgvector to search inside Supabase.
       - key: VECTOR_STORE
         value: pgvector

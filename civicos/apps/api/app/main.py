@@ -2,6 +2,7 @@
 models (water, waste, traffic: training, route planning, simulation). Run: uvicorn app.main:app --reload"""
 from typing import Any
 
+import httpx
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -10,6 +11,8 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
 from . import __version__
+from . import accounts
+from . import environment as env
 from .assistant.orchestrator import answer_question
 from .auth import User, current_officer, current_user
 from .config import Settings, get_settings
@@ -25,7 +28,8 @@ from .rag.vectorstore import VectorStoreError, get_vector_store
 app = FastAPI(title="CivicOS API", version=__version__,
               description="AI layer of CivicOS: document ingestion, semantic retrieval, the hybrid assistant, and the "
                           "water, waste and traffic models.")
-app.add_middleware(CORSMiddleware, allow_origins=get_settings().cors_origins, allow_methods=["*"],
+app.add_middleware(CORSMiddleware, allow_origins=get_settings().cors_origins,
+                   allow_origin_regex=get_settings().cors_origin_regex or None, allow_methods=["*"],
                    allow_headers=["authorization", "content-type"])
 
 
@@ -247,6 +251,150 @@ def traffic_simulate(body: SimulateIn, user: User = Depends(current_officer)) ->
                                      body.extra_trips)
     except ValueError as e:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(e)) from e
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Live weather and air quality. Public city data, so no sign-in: cached, and limited to the city's area.
+_http = httpx.Client(headers={"user-agent": "CivicOS-API"})
+
+
+def _location(lat: float | None, lon: float | None) -> tuple[float, float]:
+    if (lat is None) != (lon is None):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Give both lat and lon, or neither.")
+    try:
+        return env.snap(lat, lon)
+    except ValueError as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from e
+
+
+def _live(key: str, fetch: Any) -> dict[str, Any]:
+    try:
+        return env.cached(key, fetch)
+    except env.EnvironmentError_ as e:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"Live data is unavailable right now ({e}).") from e
+
+
+@app.get("/v1/environment/weather")
+def environment_weather(lat: float | None = None, lon: float | None = None,
+                        settings: Settings = Depends(get_settings)) -> dict[str, Any]:
+    """Current weather and a 5-day forecast in 3-hour steps. Defaults to the city centre."""
+    la, lo = _location(lat, lon)
+    return _live(f"weather:{la}:{lo}", lambda: env.get_weather(_http, settings.openweather_api_key, la, lo))
+
+
+@app.get("/v1/environment/aqi")
+def environment_aqi(lat: float | None = None, lon: float | None = None,
+                    settings: Settings = Depends(get_settings)) -> dict[str, Any]:
+    """Air quality: nearest station's AQI (US scale, WAQI), pollutant concentrations, and the Indian AQI."""
+    la, lo = _location(lat, lon)
+    return _live(f"aqi:{la}:{lo}", lambda: env.get_air_quality(_http, settings.openweather_api_key,
+                                                               settings.waqi_token, la, lo))
+
+
+@app.get("/v1/environment/stations")
+def environment_stations(settings: Settings = Depends(get_settings)) -> dict[str, Any]:
+    """Every monitoring station in the city with its current AQI (US scale), worst first."""
+    return _live("stations", lambda: env.get_stations(_http, settings.waqi_token))
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Accounts: need the service-role key, so they run here rather than in the browser.
+def _admin(settings: Settings = Depends(get_settings)) -> accounts.SupabaseAdmin:
+    try:
+        return accounts.SupabaseAdmin(settings.supabase_url, settings.supabase_service_role_key,
+                                      settings.supabase_anon_key, _http)
+    except accounts.AccountError as e:
+        raise HTTPException(e.status, e.message) from e
+
+
+def _account(fn: Any) -> Any:
+    try:
+        return fn()
+    except accounts.AccountError as e:
+        raise HTTPException(e.status, e.message) from e
+
+
+class RegisterIn(BaseModel):
+    org_name: str = Field(min_length=1, max_length=120)
+    full_name: str = Field(min_length=1, max_length=120)
+    email: str = Field(max_length=254)
+    password: str = Field(min_length=8, max_length=128)
+    city: str | None = None
+
+
+class JoinIn(BaseModel):
+    org: str = Field(min_length=1, max_length=120)
+    full_name: str = Field(min_length=1, max_length=120)
+    email: str = Field(max_length=254)
+    password: str = Field(min_length=8, max_length=128)
+
+
+class MemberIn(BaseModel):
+    full_name: str = Field(min_length=1, max_length=120)
+    email: str = Field(max_length=254)
+    password: str = Field(min_length=8, max_length=128)
+    role: str
+    department: str | None = None
+
+
+class InviteIn(BaseModel):
+    email: str = Field(max_length=254)
+    role: str
+    department: str | None = None
+    redirect_to: str = Field(pattern=r"^https?://", max_length=500)
+
+
+@app.post("/v1/accounts/register", status_code=201)
+def account_register(body: RegisterIn, sb: accounts.SupabaseAdmin = Depends(_admin)) -> dict[str, Any]:
+    """Creates a municipality workspace and its City Administrator. The browser then signs in with the password."""
+    uid = _account(lambda: accounts.register_organization(sb, body.org_name, body.full_name, body.email,
+                                                          body.password, body.city))
+    return {"user_id": uid}
+
+
+@app.get("/v1/accounts/organizations")
+def account_organizations(sb: accounts.SupabaseAdmin = Depends(_admin)) -> dict[str, Any]:
+    return {"organizations": _account(lambda: accounts.list_organizations(sb))}
+
+
+@app.post("/v1/accounts/join", status_code=201)
+def account_join(body: JoinIn, sb: accounts.SupabaseAdmin = Depends(_admin)) -> dict[str, Any]:
+    """Resident sign-up into the chosen municipality."""
+    return {"user_id": _account(lambda: accounts.join_as_citizen(sb, body.org, body.full_name, body.email,
+                                                                 body.password))}
+
+
+@app.post("/v1/team/members", status_code=201)
+def team_add(body: MemberIn, user: User = Depends(current_user),
+             sb: accounts.SupabaseAdmin = Depends(_admin)) -> dict[str, Any]:
+    """A City Administrator adds a staff account to their own organization (the database enforces the seat limit)."""
+    _require_admin(user)
+    return {"message": _account(lambda: accounts.add_team_member(sb, user.org_id, body.full_name, body.email,
+                                                                 body.password, body.role, body.department))}
+
+
+@app.post("/v1/team/invite")
+def team_invite(body: InviteIn, user: User = Depends(current_user), token: str = Depends(bearer),
+                sb: accounts.SupabaseAdmin = Depends(_admin)) -> dict[str, Any]:
+    _require_admin(user)
+    return _account(lambda: accounts.invite_member(sb, token, body.email, body.role, body.department,
+                                                   body.redirect_to))
+
+
+@app.get("/v1/indicators")
+def public_indicators(metric: str | None = None, year: int | None = None, ward: str | None = None,
+                      authorization: str | None = Header(default=None),
+                      sb: accounts.SupabaseAdmin = Depends(_admin)) -> JSONResponse:
+    """Public data API. Authorization: Bearer <API key from Settings>. Without `metric` it lists the metrics.
+    Limited to 60 requests a minute per organization."""
+    key = authorization[7:].strip() if authorization and authorization.lower().startswith("bearer ") else ""
+    if not key:
+        return JSONResponse({"error": "Send your API key as: Authorization: Bearer <key>"}, 401)
+    try:
+        code, body = accounts.indicators(sb, key, metric, year if year and year > 0 else None, ward)
+    except accounts.AccountError:
+        return JSONResponse({"error": "The request could not be processed"}, 500)
+    return JSONResponse(body, code, headers={"retry-after": "60"} if code == 429 else None)
 
 
 @app.get("/v1/me")

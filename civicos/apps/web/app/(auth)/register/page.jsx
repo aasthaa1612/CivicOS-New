@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button, Card, ErrorNote, Field } from "@/components/ui";
 import { supabase } from "@/lib/supabase/client";
+import { publicApi } from "@/lib/api";
 
 export default function RegisterPage() {
   const navigate = useNavigate();
@@ -37,40 +38,23 @@ export default function RegisterPage() {
       return;
     }
 
-    // Sign up the user
-    const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
-      email,
-      password,
-      options: { data: { full_name: fullName, org_name: orgName, city: city } },
-    });
-
-    if (signUpError) {
-      setError(signUpError.message);
+    // The API creates the account and the workspace (it holds the service-role key); then sign in here.
+    try {
+      await publicApi("POST", "/v1/accounts/register", {
+        org_name: orgName, full_name: fullName, email, password, city,
+      });
+    } catch (err) {
+      setError(err.message);
       setSubmitting(false);
       return;
     }
 
-    // If we got a session, the user is auto-confirmed — try registering the org
-    if (signUpData.session) {
-      const { error: rpcError } = await supabase.rpc("register_organization", {
-        p_user_id: signUpData.user.id,
-        p_org_name: orgName,
-        p_full_name: fullName,
-        p_email: email,
-        p_city: city,
-      });
-
-      if (rpcError) {
-        setError(rpcError.message);
-        setSubmitting(false);
-        return;
-      }
-
-      navigate("/dashboard");
-    } else {
-      setError("Account created. Please check your email to confirm, then sign in.");
-      setSubmitting(false);
+    const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+    if (signInError) {
+      navigate(`/login?error=${encodeURIComponent("Workspace created. Please sign in.")}`);
+      return;
     }
+    navigate("/dashboard");
   }
 
   return (
@@ -109,7 +93,7 @@ export default function RegisterPage() {
           required
         />
         <Button type="submit" className="w-full" disabled={submitting}>
-          {submitting ? "Creating..." : "Create workspace"}
+          {submitting ? "Creating... (up to a minute if the server is waking up)" : "Create workspace"}
         </Button>
       </form>
 

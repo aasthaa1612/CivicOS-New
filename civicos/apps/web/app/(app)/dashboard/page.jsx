@@ -4,6 +4,7 @@ import { Activity, CheckCircle2, Clock, Droplets, HeartPulse, Hourglass, MapPinn
 import { BarSeriesChart, ChartCard, EmptyChart, LineSeriesChart } from "@/components/dashboard/charts";
 import { AqiGrid, Funnel, HealthIndex, KpiCard, Stat } from "@/components/dashboard/panels";
 import { FilterBar } from "@/components/filter-bar";
+import { LiveConditions } from "@/components/dashboard/live-conditions";
 import { OpsStrip } from "@/components/ops/ops-strip";
 import { PrintButton } from "@/components/print-button";
 import { requireSession } from "@/lib/auth";
@@ -95,6 +96,8 @@ export default async function DashboardPage({ searchParams }) {
         {meta.zone ? (<KpiCard icon={Wind} label="Good or satisfactory air" value={d.aqi.ward_days.length ? fmt.int(goodAir) : "—"} unit="days" note={d.aqi.ward_days.length ? "Of 365 days in 2025" : "No monitoring station in this ward"}/>) : (<KpiCard icon={Wind} label="Average AQI" value={fmt.int(k.aqi_avg)} note={`Mean of ${year}'s monthly averages`}/>)}
         <KpiCard icon={HeartPulse} label="City health score" value={fmt.one(k.health_score)} unit="/ 100" note={`Prototype index, ${d.health.year ?? ""}`}/>
       </div>
+
+      <LiveConditions city={cityName}/>
 
       <ChartCard title={`City Health Index: ${scope}`} question="How healthy is the city overall, and what is raising or lowering the score?" note="Prototype index for demonstration, not an official municipal rating. A component with no published figure for a ward is left out and the other weights are scaled up." source={`Computed from: ${cite(sources, ["p26-t3", "p25-t4", "p25-t7", "p26-t30"]).replace("Source: ", "")}`} table={{ columns: ["Ward", "Health score"], rows: withHealth.map((w) => [w.name, w.health_score]) }}>
         <HealthIndex health={d.health}/>

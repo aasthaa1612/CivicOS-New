@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     # Only for projects that still sign tokens with the legacy shared secret (HS256). Projects using JWT signing keys
     # are verified against the project's public JWKS and need nothing here.
     supabase_jwt_secret: str | None = None
+    # Service-role key (Project Settings -> API Keys -> secret). Server only: creates accounts for registration,
+    # resident sign-up and team invitations, and serves the public data API. Never give it to the web app.
+    supabase_service_role_key: str | None = None
 
     # Google Gemini: answers and embeddings. Without a key the assistant still answers, by showing the retrieved
     # sources themselves, and retrieval falls back to keyword search.
@@ -48,7 +51,14 @@ class Settings(BaseSettings):
     redis_url: str | None = None
     route_solver_seconds: int = 3            # OR-Tools time limit per ward
 
+    # Live weather and air quality (app/environment.py). Both optional: without them Open-Meteo (no key) is used.
+    openweather_api_key: str | None = None   # home.openweathermap.org/api_keys
+    waqi_token: str | None = None            # aqicn.org/data-platform/token/ - station AQI
+
     cors_origins: list[str] = ["http://localhost:3000"]
+    # Also allowed: any origin matching this pattern (Vercel production and preview URLs). The API authenticates with
+    # a bearer token, not cookies, so another site cannot act as a signed-in user. Set to "" to disable.
+    cors_origin_regex: str | None = r"https://[a-z0-9-]+\.vercel\.app"
 
     @property
     def sqlalchemy_url(self) -> str:

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useLocation } from "react-router-dom";
+import { isRedirect } from "./navigation";
 
 /**
  * Higher-Order Component that adapts a Next.js async server component page
@@ -29,6 +30,7 @@ export function withAsyncPage(AsyncComponent) {
           }
         })
         .catch((err) => {
+          if (isRedirect(err)) return; // the browser is already navigating away: keep showing "Loading..."
           if (active) {
             console.error("Page render error:", err);
             setError(err);

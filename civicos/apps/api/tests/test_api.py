@@ -71,3 +71,34 @@ def test_operations_endpoints_are_role_gated():
 def test_health_reports_without_crashing_when_db_is_down():
     r = client.get("/health")
     assert r.status_code == 200 and r.json()["database"] == "unreachable" and r.json()["llm"] is None
+
+
+# --- live weather and air quality: public, limited to the city, cached ---------------------------------------
+def test_environment_endpoints(monkeypatch):
+    import httpx
+    from app import environment as env, main
+
+    calls = []
+    current = {"time": 1, "temperature_2m": 29.0, "pm2_5": 20.0, "pm10": 40.0, "nitrogen_dioxide": 15.0, "us_aqi": 70}
+    hourly = {"time": [0], "temperature_2m": [29.0], "relative_humidity_2m": [80], "precipitation": [0.0],
+              "precipitation_probability": [10], "wind_speed_10m": [2.0]}
+
+    def handle(req):
+        calls.append(req.url.host)
+        return httpx.Response(200, json={"current": current, "hourly": hourly})
+
+    monkeypatch.setattr(main, "_http", httpx.Client(transport=httpx.MockTransport(handle)))
+    monkeypatch.setattr(get_settings(), "openweather_api_key", None)
+    monkeypatch.setattr(get_settings(), "waqi_token", None)
+    env.clear_cache()
+    c = TestClient(app)
+    r = c.get("/v1/environment/weather")
+    assert r.status_code == 200 and r.json()["source"] == "open-meteo"
+    c.get("/v1/environment/weather")
+    assert len(calls) == 1                                                      # second call served from cache
+    r = c.get("/v1/environment/aqi", params={"lat": 19.1, "lon": 72.9})
+    assert r.status_code == 200 and r.json()["india_aqi"]["category"] == "Good"
+    assert c.get("/v1/environment/aqi", params={"lat": 28.6, "lon": 77.2}).status_code == 422   # outside the city
+    assert c.get("/v1/environment/aqi", params={"lat": 19.1}).status_code == 422
+    assert c.get("/v1/environment/stations").status_code == 503                 # needs WAQI_TOKEN
+    env.clear_cache()

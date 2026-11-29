@@ -18,14 +18,26 @@ export function usePathname() {
 
 export { useParams, useSearchParams };
 
-export function redirect(path) {
-  if (typeof window !== "undefined") {
-    window.location.href = path;
+/** Thrown by redirect(): like Next.js, nothing after a redirect runs. Pages and the app treat it as "navigating". */
+export class RedirectSignal extends Error {
+  constructor(path) {
+    super(`Redirecting to ${path}`);
+    this.name = "RedirectSignal";
+    this.path = path;
   }
 }
 
-export function notFound() {
+export function isRedirect(err) {
+  return Boolean(err && (err instanceof RedirectSignal || err.name === "RedirectSignal"));
+}
+
+export function redirect(path) {
   if (typeof window !== "undefined") {
-    window.location.href = "/404";
+    window.location.assign(path);
   }
+  throw new RedirectSignal(path);
+}
+
+export function notFound() {
+  redirect("/404");
 }
