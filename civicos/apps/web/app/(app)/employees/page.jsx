@@ -6,7 +6,7 @@ import { requireSession } from "@/lib/auth";
 import { when } from "@/lib/complaints";
 import { ROLE_LABEL } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
-import { addTeamMember } from "../settings/actions";
+import { addTeamMember, setMemberDepartment } from "../settings/actions";
 
 export const metadata = { title: "Employees" };
 
@@ -22,6 +22,8 @@ export default async function EmployeesPage({ searchParams }) {
   const admin = session.role === "city_admin";
   const staff = d.employees.filter((e) => e.role !== "city_admin");
   const openTotal = d.employees.reduce((a, e) => a + (e.open ?? 0), 0);
+  const tab = admin && sp.tab === "add" ? "add" : "team";
+  const tabCls = (on) => `inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm ${on ? "border-accent/50 bg-raised text-ink" : "border-line text-muted hover:text-ink"}`;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -40,14 +42,23 @@ export default async function EmployeesPage({ searchParams }) {
         <KpiCard icon={UserPlus} label="Departments" value={String(d.departments.length)} note="Officers can be limited to one"/>
       </div>
 
-      {staff.length === 0 ? (
+      <nav aria-label="Employees" className="flex gap-2">
+        <Link href="/employees" aria-current={tab === "team" ? "page" : undefined} className={tabCls(tab === "team")}>
+          <Users className="size-4" aria-hidden="true"/> Team <span className="tabular-nums text-faint">{d.employees.length}</span>
+        </Link>
+        {admin ? (<Link href="/employees?tab=add" aria-current={tab === "add" ? "page" : undefined} className={tabCls(tab === "add")}>
+            <UserPlus className="size-4" aria-hidden="true"/> Add employee
+          </Link>) : null}
+      </nav>
+
+      {tab === "team" && staff.length === 0 ? (
         <p className="rounded-xl border border-warn/40 bg-warn/10 p-4 text-sm text-ink">
-          There are no employees yet, so complaints can only be assigned to administrators. {admin ? "Add your first employee below." : "Ask your City Administrator to add employees."}
+          There are no employees yet, so complaints can only be assigned to administrators. {admin ? <>Use <Link href="/employees?tab=add" className="text-accent hover:underline">Add employee</Link> to create the first one.</> : "Ask your City Administrator to add employees."}
         </p>
       ) : null}
 
-      <div className="overflow-x-auto rounded-xl border border-line bg-panel">
-        <table className="w-full min-w-[820px] text-left text-sm">
+      {tab === "team" ? (<div className="overflow-x-auto rounded-xl border border-line bg-panel">
+        <table className="w-full min-w-[900px] text-left text-sm">
           <thead className="border-b border-line text-xs uppercase tracking-wide text-muted">
             <tr>{["Name", "Role", "Department", "Open", "In progress", "Resolved (30 days)", "Open tasks", "Joined"].map((h) => <th key={h} className="px-4 py-2.5 font-medium">{h}</th>)}</tr>
           </thead>
@@ -56,7 +67,16 @@ export default async function EmployeesPage({ searchParams }) {
               <tr key={e.id} className={e.active ? "" : "opacity-60"}>
                 <td className="px-4 py-3"><span className="block text-ink">{e.name}</span><span className="block text-xs text-muted">{e.email}</span></td>
                 <td className="px-4 py-3 text-muted">{ROLE_LABEL[e.role] ?? e.role}{e.active ? "" : " (inactive)"}</td>
-                <td className="px-4 py-3 text-muted">{e.department ?? "—"}</td>
+                <td className="px-4 py-3 text-muted">
+                  {admin && e.role !== "city_admin" ? (<form action={setMemberDepartment} className="flex items-center gap-1.5">
+                      <input type="hidden" name="id" value={e.id}/><input type="hidden" name="back" value="/employees"/>
+                      <select name="department" defaultValue={e.department_id ?? ""} aria-label={`Department of ${e.name}`} className="rounded border border-line bg-raised px-2 py-1 text-xs text-ink">
+                        <option value="">No department</option>
+                        {d.departments.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                      </select>
+                      <button type="submit" className="text-xs text-muted hover:text-ink">Save</button>
+                    </form>) : (e.department ?? "—")}
+                </td>
                 <td className="px-4 py-3 tabular-nums">{e.open}</td>
                 <td className="px-4 py-3 tabular-nums">{e.in_progress}</td>
                 <td className="px-4 py-3 tabular-nums">{e.resolved_30d}</td>
@@ -66,11 +86,11 @@ export default async function EmployeesPage({ searchParams }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </div>) : null}
 
-      {admin ? (
+      {tab === "add" ? (
         <section className="rounded-xl border border-line bg-panel p-5">
-          <h2 className="text-sm font-medium">Add an employee</h2>
+          <h2 className="text-sm font-medium">Add employee</h2>
           <p className="mt-1 text-xs text-muted">
             They sign in at the normal sign-in page with this email and temporary password, land on <strong>My work</strong>, and can change the password there.
             Department officers review and assign complaints; field workers work on what is assigned to them.

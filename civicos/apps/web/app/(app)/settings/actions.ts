@@ -13,7 +13,7 @@ export async function addTeamMember(formData: FormData) {
   // the Employees page and Settings -> Team both use this form; return to whichever sent it
   const from = String(formData.get("back") ?? "") === "/employees" ? "/employees" : "/settings";
   const back: (key: "error" | "added", msg: string) => never = (key, msg) =>
-    redirect(`${from}?${key}=${encodeURIComponent(msg)}${from === "/settings" ? "#team" : ""}`);
+    redirect(`${from}?${from === "/employees" && key === "error" ? "tab=add&" : ""}${key}=${encodeURIComponent(msg)}${from === "/settings" ? "#team" : ""}`);
   if (session.role !== "city_admin") back("error", "Only a City Administrator can add team members.");
 
   const fullName = String(formData.get("full_name") ?? "").trim();
@@ -71,12 +71,15 @@ export async function revokeInvitation(formData: FormData) {
 /** Puts a member in a department; officers then see only that department's complaints and tasks. */
 export async function setMemberDepartment(formData: FormData) {
   const session = await requireSession();
-  if (session.role !== "city_admin") redirect("/settings?error=Only%20a%20City%20Administrator%20can%20change%20departments.#team");
+  const from = String(formData.get("back") ?? "") === "/employees" ? "/employees" : "/settings";
+  const go = (key: "error" | "added", msg: string): never => redirect(`${from}?${key}=${encodeURIComponent(msg)}`);
+  if (session.role !== "city_admin") go("error", "Only a City Administrator can change departments.");
   const supabase = await createClient();
   const { error } = await supabase.from("users")
     .update({ department_id: String(formData.get("department") ?? "") || null })
     .eq("id", String(formData.get("id") ?? ""));
-  redirect(`/settings?${error ? `error=${encodeURIComponent(error.message)}` : "added=" + encodeURIComponent("Department updated. It applies from the member's next sign-in.")}#team`);
+  if (error) go("error", error.message);
+  go("added", "Department updated. It applies from the member's next sign-in.");
 }
 
 /** Test-mode plan switch: no payment provider is connected, and the database records the change as test mode. */
