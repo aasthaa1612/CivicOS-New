@@ -26,7 +26,7 @@ export function ChangePassword() {
   return (
     <form onSubmit={submit} className="space-y-3 rounded-xl border border-line bg-panel p-5 text-sm">
       <h2 className="font-medium">Change password</h2>
-      <p className="text-xs text-muted">Replace the temporary password your administrator gave you.</p>
+      <p className="text-xs text-muted">Choose a new password. If an administrator created your account, replace the temporary password here.</p>
       <PasswordField label="" placeholder="New password" compact/>
       <input name="confirm" type="password" autoComplete="new-password" minLength={8} required placeholder="Repeat the new password" className={input}/>
       {state.error ? <p role="alert" className="text-xs text-danger">{state.error}</p> : null}

@@ -1,8 +1,8 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { AlertTriangle, CheckCircle2, ClipboardList, Clock, Hammer, Inbox } from "lucide-react";
 import { KpiCard } from "@/components/dashboard/panels";
 import { SeverityBadge, StatusBadge } from "@/components/complaints/badges";
-import { ChangePassword } from "@/components/employee/change-password";
 import { ErrorNote } from "@/components/ui";
 import { requireSession } from "@/lib/auth";
 import { when } from "@/lib/complaints";
@@ -23,6 +23,8 @@ const DONE = { start: "Marked in progress.", resolve: "Marked resolved. An offic
 /** Employee portal: the signed-in staff member's own complaints and tasks, with the next step for each. */
 export default async function EmployeePortal({ searchParams }) {
   const session = await requireSession();
+  if (session.role !== "field_worker")
+    redirect("/work?who=me"); // officers and administrators work from the Work list
   const sp = await searchParams;
   const view = VIEWS[sp.view] ? sp.view : "active";
   const supabase = await createClient();
@@ -50,7 +52,6 @@ export default async function EmployeePortal({ searchParams }) {
             {session.fullName} · {ROLE_LABEL[session.role] ?? session.role}. Complaints and tasks assigned to you, with the next step for each.
           </p>
         </div>
-        {officer ? <Link href="/work?stage=to_assign" className={quiet}>Work waiting to be assigned</Link> : null}
       </div>
 
       {sp.done && DONE[sp.done] ? <p role="status" className="rounded-lg border border-accent/40 bg-accent/10 px-3 py-2 text-sm text-ink">{DONE[sp.done]}</p> : null}
@@ -180,18 +181,6 @@ export default async function EmployeePortal({ searchParams }) {
         )}
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-2">
-        <div className="rounded-xl border border-line bg-panel p-5 text-sm">
-          <h2 className="font-medium">My account</h2>
-          <dl className="mt-3 grid grid-cols-[8rem_1fr] gap-y-1.5">
-            <dt className="text-muted">Name</dt><dd>{session.fullName}</dd>
-            <dt className="text-muted">Email</dt><dd>{session.email}</dd>
-            <dt className="text-muted">Role</dt><dd>{ROLE_LABEL[session.role] ?? session.role}</dd>
-          </dl>
-          <p className="mt-3 text-xs text-faint">Passwords are stored by Supabase Auth as salted bcrypt hashes; nobody, including administrators, can read them.</p>
-        </div>
-        <ChangePassword/>
-      </section>
     </div>
   );
 }

@@ -25,7 +25,8 @@ export async function workAction(formData: FormData) {
   if (kind === "complaint" && COMPLAINT.has(action)) {
     ({ error } = await supabase.rpc("complaint_action", {
       p_id: text(formData, "id"), p_action: action, p_note: orNull(text(formData, "note")),
-      p_assignee: orNull(text(formData, "assignee")), p_severity: null, p_category: null,
+      p_assignee: orNull(text(formData, "assignee")), p_severity: orNull(text(formData, "severity")),
+      p_category: orNull(text(formData, "category")),
     }));
   } else if (kind === "task" && TASK[action]) {
     ({ error } = await supabase.rpc("task_action", {

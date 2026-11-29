@@ -24,7 +24,8 @@ export type NavItem = {
 const STAFF: Role[] = ["super_admin", "city_admin", "dept_officer"];
 
 export const NAV: NavItem[] = [
-  { href: "/employee", label: "My work", icon: "work", roles: ["city_admin", "dept_officer", "field_worker"], phase: 0 },
+  // field workers' list; officers and administrators use Work (filter "Assigned to: Me")
+  { href: "/employee", label: "My work", icon: "work", roles: ["field_worker"], phase: 0 },
   { href: "/dashboard", label: "Dashboard", icon: "dashboard", roles: [...STAFF, "field_worker", "citizen"], phase: 0 },
   { href: "/map", label: "City Map", icon: "map", roles: [...STAFF, "field_worker"], phase: 1 },
   { href: "/water", label: "Water", icon: "water", roles: STAFF, phase: 1 },
@@ -40,6 +41,8 @@ export const NAV: NavItem[] = [
   { href: "/employees", label: "Employees", icon: "employees", roles: ["super_admin", "city_admin", "dept_officer"], phase: 0 },
   { href: "/settings", label: "Settings", icon: "settings", roles: ["super_admin", "city_admin"], phase: 0 },
   { href: "/admin", label: "Platform", icon: "platform", roles: ["super_admin"], phase: 0 },
+  // opened from the name in the sidebar
+  { href: "/account", label: "Account", icon: "settings", roles: [...STAFF, "field_worker", "citizen"], phase: 0, hiddenFor: [...STAFF, "field_worker", "citizen"] },
 ];
 
 /** Highest phase whose pages exist in this build. Raise it as phases ship. */

@@ -74,7 +74,7 @@ export default async function WorkPage({ searchParams }) {
     ...(cRes.data ?? []).map((c) => {
       const st = complaintStage(c.status);
       const due = c.expected_days ? new Date(c.created_at).getTime() + c.expected_days * 86400000 : null;
-      return { kind: "complaint", id: c.id, ref: c.reference, href: `/complaints/${c.id}`, title: cat[c.category_id] ?? "Uncategorised complaint",
+      return { kind: "complaint", id: c.id, ref: c.reference, href: `/complaints/${c.id}`, title: cat[c.category_id] ?? "Uncategorised complaint", categoryId: c.category_id,
         detail: c.description, source: "Resident complaint", priority: c.severity, stage: st, assignee: c.assignee_id,
         ward: ward[c.zone_id], created: c.created_at, overdue: due != null && due < now && ["to_assign", "to_start", "in_progress"].includes(st),
         duplicate: Boolean(c.duplicate_of) };
@@ -101,6 +101,7 @@ export default async function WorkPage({ searchParams }) {
     return s ? `/work?${s}` : "/work";
   };
   const back = qs({});
+  const showNew = sp.new === "1";
   const officer = session.role === "city_admin" || session.role === "dept_officer" || session.role === "super_admin";
   const k = {
     toAssign: items.filter((i) => i.stage === "to_assign").length,
@@ -123,11 +124,44 @@ export default async function WorkPage({ searchParams }) {
           <Link href="/complaints/new" className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-sm text-ink hover:bg-raised">
             <Plus className="size-4" aria-hidden="true"/> Log a complaint
           </Link>
-          {officer ? (<a href="#new-work-order" className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-ink hover:brightness-110">
+          {officer && !showNew ? (<Link href={`${back}${back.includes("?") ? "&" : "?"}new=1`} className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-ink hover:brightness-110">
             <Plus className="size-4" aria-hidden="true"/> New work order
-          </a>) : null}
+          </Link>) : null}
         </div>
       </div>
+
+      {officer && showNew ? (
+        <section id="new-work-order" className="rounded-xl border border-accent/40 bg-panel p-5">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-sm font-medium">New work order</h2>
+            <Link href={back} className="text-xs text-muted hover:text-ink">Cancel</Link>
+          </div>
+          <p className="mt-1 text-xs text-muted">An internal job no resident reported: an inspection, a repair or a collection. Residents never see work orders.</p>
+          <form action={createTask} className="mt-4 grid gap-3 sm:grid-cols-2">
+            <input type="hidden" name="back" value="/work"/>
+            <label className="block text-xs text-muted sm:col-span-2">Title<input name="title" required className={`mt-1 ${input}`} placeholder="For example: inspect the drain outside the market"/></label>
+            <label className="block text-xs text-muted sm:col-span-2">Details<textarea name="description" rows={2} className={`mt-1 ${input}`}/></label>
+            <label className="block text-xs text-muted">Kind
+              <select name="kind" defaultValue="inspection" className={`mt-1 ${input}`}>
+                <option value="inspection">Inspection</option><option value="repair">Repair</option><option value="collection">Collection</option><option value="other">Other</option>
+              </select>
+            </label>
+            <label className="block text-xs text-muted">Priority
+              <select name="priority" defaultValue="medium" className={`mt-1 ${input}`}>
+                <option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="critical">Critical</option>
+              </select>
+            </label>
+            <label className="block text-xs text-muted">Assign to
+              <select name="assignee" defaultValue="" className={`mt-1 ${input}`}>
+                <option value="">Nobody yet</option>
+                {staff.map((u) => <option key={u.id} value={u.id}>{u.full_name} · {ROLE_LABEL[u.role] ?? u.role}</option>)}
+              </select>
+            </label>
+            <label className="block text-xs text-muted">Due (optional)<input name="due" type="datetime-local" className={`mt-1 ${input}`}/></label>
+            <button type="submit" className="inline-flex items-center justify-center rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-ink hover:brightness-110 sm:col-span-2">Create work order</button>
+          </form>
+        </section>
+      ) : null}
 
       {sp.done && DONE[sp.done] ? <p role="status" className="rounded-lg border border-accent/40 bg-accent/10 px-3 py-2 text-sm text-ink">{DONE[sp.done]}</p> : null}
       <ErrorNote message={typeof sp.error === "string" ? sp.error : cRes.error?.message ?? tRes.error?.message}/>
@@ -195,7 +229,7 @@ export default async function WorkPage({ searchParams }) {
                   </td>
                   <td className="px-4 py-3 text-xs text-muted">{i.assignee ? nameOf[i.assignee] ?? "Staff member" : "—"}</td>
                   <td className="whitespace-nowrap px-4 py-3 text-xs text-muted">{when(i.created)}{i.due ? <span className="block text-faint">due {when(i.due)}</span> : null}</td>
-                  <td className="px-4 py-3"><Actions item={i} staff={staff} back={back} officer={officer} me={session.userId}/></td>
+                  <td className="px-4 py-3"><Actions item={i} staff={staff} categories={catRes.data ?? []} back={back} officer={officer} me={session.userId}/></td>
                 </tr>
               ))}
             </tbody>
@@ -203,35 +237,6 @@ export default async function WorkPage({ searchParams }) {
         </div>
       )}
 
-      {officer ? (
-        <section id="new-work-order" className="scroll-mt-20 rounded-xl border border-line bg-panel p-5">
-          <h2 className="text-sm font-medium">New work order</h2>
-          <p className="mt-1 text-xs text-muted">An internal job no resident reported: an inspection, a repair or a collection. Residents never see work orders.</p>
-          <form action={createTask} className="mt-4 grid gap-3 sm:grid-cols-2">
-            <input type="hidden" name="back" value="/work"/>
-            <label className="block text-xs text-muted sm:col-span-2">Title<input name="title" required className={`mt-1 ${input}`} placeholder="For example: inspect the drain outside the market"/></label>
-            <label className="block text-xs text-muted sm:col-span-2">Details<textarea name="description" rows={2} className={`mt-1 ${input}`}/></label>
-            <label className="block text-xs text-muted">Kind
-              <select name="kind" defaultValue="inspection" className={`mt-1 ${input}`}>
-                <option value="inspection">Inspection</option><option value="repair">Repair</option><option value="collection">Collection</option><option value="other">Other</option>
-              </select>
-            </label>
-            <label className="block text-xs text-muted">Priority
-              <select name="priority" defaultValue="medium" className={`mt-1 ${input}`}>
-                <option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="critical">Critical</option>
-              </select>
-            </label>
-            <label className="block text-xs text-muted">Assign to
-              <select name="assignee" defaultValue="" className={`mt-1 ${input}`}>
-                <option value="">Nobody yet</option>
-                {staff.map((u) => <option key={u.id} value={u.id}>{u.full_name} · {ROLE_LABEL[u.role] ?? u.role}</option>)}
-              </select>
-            </label>
-            <label className="block text-xs text-muted">Due (optional)<input name="due" type="datetime-local" className={`mt-1 ${input}`}/></label>
-            <button type="submit" className="inline-flex items-center justify-center rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-ink hover:brightness-110 sm:col-span-2">Create work order</button>
-          </form>
-        </section>
-      ) : null}
     </div>
   );
 }
@@ -246,15 +251,43 @@ function Step({ item, action, label, back, primary = true }) {
   );
 }
 
-function Actions({ item, staff, back, officer, me }) {
+function Actions({ item, staff, categories, back, officer, me }) {
   const mine = item.assignee === me;
-  const assign = officer && (item.stage === "to_assign" || item.stage === "to_start") ? (
+  const people = staff.map((u) => <option key={u.id} value={u.id}>{u.full_name} · {ROLE_LABEL[u.role] ?? u.role}</option>);
+  // complaints: the one place to review (category, priority) and assign; work orders just need a person
+  const review = officer && item.kind === "complaint" && (item.stage === "to_assign" || item.stage === "to_start") ? (
+    <details className="group w-64">
+      <summary className={`${item.stage === "to_assign" ? btn : quiet} cursor-pointer list-none text-center`}>{item.stage === "to_assign" ? "Review & assign" : "Reassign…"}</summary>
+      <form action={workAction} className="mt-2 space-y-2 rounded-lg border border-line bg-raised/60 p-2.5">
+        <input type="hidden" name="kind" value="complaint"/><input type="hidden" name="id" value={item.id}/>
+        <input type="hidden" name="action" value="assign"/><input type="hidden" name="back" value={back}/>
+        <label className="block text-[11px] text-muted">Category
+          <select name="category" defaultValue={item.categoryId ?? ""} className={`mt-0.5 w-full ${sel}`}>
+            {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </label>
+        <label className="block text-[11px] text-muted">Priority
+          <select name="severity" defaultValue={item.priority} className={`mt-0.5 w-full ${sel}`}>
+            {["low", "medium", "high", "critical"].map((x) => <option key={x} value={x}>{x[0].toUpperCase() + x.slice(1)}</option>)}
+          </select>
+        </label>
+        <label className="block text-[11px] text-muted">Assign to
+          <select name="assignee" required defaultValue={item.assignee ?? ""} className={`mt-0.5 w-full ${sel}`}>
+            <option value="" disabled>Choose…</option>{people}
+          </select>
+        </label>
+        <input name="note" placeholder="Note (optional)" className={`w-full ${sel}`}/>
+        <button type="submit" className={`w-full ${btn}`}>Confirm and assign</button>
+      </form>
+    </details>
+  ) : null;
+  const assign = officer && item.kind === "task" && (item.stage === "to_assign" || item.stage === "to_start") ? (
     <form action={workAction} className="flex items-center gap-1.5">
       <input type="hidden" name="kind" value={item.kind}/><input type="hidden" name="id" value={item.id}/>
       <input type="hidden" name="action" value="assign"/><input type="hidden" name="back" value={back}/>
       <select name="assignee" required defaultValue="" aria-label={`Assign ${item.ref}`} className={sel}>
         <option value="" disabled>{item.assignee ? "Reassign to…" : "Assign to…"}</option>
-        {staff.map((u) => <option key={u.id} value={u.id}>{u.full_name} · {ROLE_LABEL[u.role] ?? u.role}</option>)}
+        {people}
       </select>
       <button type="submit" className={btn}>Assign</button>
     </form>
@@ -262,15 +295,24 @@ function Actions({ item, staff, back, officer, me }) {
 
   return (
     <div className="flex flex-col items-start gap-1.5">
+      {review}
       {assign}
-      {item.stage === "to_start" && (officer || mine) ? <Step item={item} action="start" label="Start work" back={back} primary={!assign}/> : null}
+      {item.stage === "to_start" && (officer || mine) ? <Step item={item} action="start" label="Start work" back={back} primary={!assign && !review}/> : null}
       {item.stage === "in_progress" && (officer || mine) ? (item.kind === "complaint"
         ? <Step item={item} action="resolve" label="Mark resolved" back={back}/>
         : <div className="flex gap-1.5"><Step item={item} action="complete" label="Complete" back={back}/><Link href={item.href} className={quiet}>File report</Link></div>) : null}
       {item.stage === "verify" && officer ? (
         <div className="flex gap-1.5">
           <Step item={item} action="verify" label="Verify & close" back={back}/>
-          <Link href={`${item.href}#reopen`} className={quiet}>Reopen…</Link>
+          <details className="w-56">
+            <summary className={`${quiet} cursor-pointer list-none`}>Reopen…</summary>
+            <form action={workAction} className="mt-2 space-y-2 rounded-lg border border-line bg-raised/60 p-2.5">
+              <input type="hidden" name="kind" value="complaint"/><input type="hidden" name="id" value={item.id}/>
+              <input type="hidden" name="action" value="reopen"/><input type="hidden" name="back" value={back}/>
+              <textarea name="note" required rows={2} placeholder="Why it is being reopened" className={`w-full ${sel}`}/>
+              <button type="submit" className={`w-full ${quiet}`}>Reopen</button>
+            </form>
+          </details>
         </div>
       ) : null}
       {item.stage === "verify" && !officer ? <span className="text-xs text-muted">Waiting for an officer</span> : null}

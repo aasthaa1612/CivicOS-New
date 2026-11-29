@@ -37,7 +37,7 @@ export default function LoginPage() {
     }
 
     const role = signedIn?.user?.app_metadata?.role;
-    navigate(role === "field_worker" || role === "dept_officer" ? "/employee" : role === "citizen" ? "/complaints" : "/dashboard");
+    navigate(role === "field_worker" ? "/employee" : role === "dept_officer" ? "/work?who=me" : role === "citizen" ? "/complaints" : "/dashboard");
   }
 
   return (

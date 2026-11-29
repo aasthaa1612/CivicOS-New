@@ -1,14 +1,1 @@
-/* The signal ring around the orange dot pulses gently, like a live feed. */
-.civicos-signal {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: civicos-signal 2.8s ease-out infinite;
-}
-@keyframes civicos-signal {
-  0% { transform: scale(0.7); opacity: 0.9; }
-  70% { transform: scale(1.35); opacity: 0; }
-  100% { transform: scale(1.35); opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .civicos-signal { animation: none; }
-}
+/* Logo styles (the mark is drawn in logo.jsx). */

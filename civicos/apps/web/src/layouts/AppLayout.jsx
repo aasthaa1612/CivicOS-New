@@ -56,8 +56,10 @@ export default function AppLayout() {
         <SidebarNav items={navFor(role || "citizen")} />
 
         <div className="mt-auto border-t border-line px-3 pt-4">
-          <p className="truncate text-sm font-medium">{fullName}</p>
-          <p className="truncate text-xs text-muted">{ROLE_LABEL[role] || "Member"}</p>
+          <Link to="/account" className="group block rounded-lg" title="Account and password">
+            <p className="truncate text-sm font-medium group-hover:text-accent">{fullName}</p>
+            <p className="truncate text-xs text-muted">{ROLE_LABEL[role] || "Member"} · Account</p>
+          </Link>
           <button
             onClick={async () => {
               await signOut();

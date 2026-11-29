@@ -11,7 +11,6 @@ import {
   ShieldCheck,
   Building2,
   Users2,
-  ChevronRight,
   BarChart3,
   CheckCircle2,
   Sparkles,
@@ -223,7 +222,6 @@ export default function Landing() {
     { label: "Platform", href: "#platform" },
     { label: "Team", href: "#team" },
     { label: "Sign In", href: "/login" },
-    { label: "Sign Up", href: "/register" },
   ];
 
   return (
@@ -399,9 +397,9 @@ export default function Landing() {
           {/* User Portals Section */}
           <div className="mt-24 rounded-3xl border border-[#495B7D]/50 bg-[#0d1b38]/60 p-8 sm:p-12 shadow-lg frosted-glass-dark">
             <div className="max-w-2xl mx-auto text-center mb-10">
-              <h3 className="text-2xl sm:text-3xl font-bold text-[#FFFFFF]">Choose your portal</h3>
+              <h3 className="text-2xl sm:text-3xl font-bold text-[#FFFFFF]">Built for everyone in the city</h3>
               <p className="mt-2 text-sm text-[#8BA3C5]">
-                Direct access for administrators, engineering officers, and city residents.
+                One platform for administrators, department officers and field staff, and the residents they serve.
               </p>
             </div>
 
@@ -417,12 +415,6 @@ export default function Landing() {
                     Oversee city-wide KPIs, configure ward budgets, inspect 3-year forecasts, and audit municipal staff workflows.
                   </p>
                 </div>
-                <Link
-                  href="/register"
-                  className="mt-6 inline-flex items-center gap-1.5 text-xs font-semibold text-[#8BA3C5] hover:text-[#FFFFFF] transition-colors"
-                >
-                  Register Workspace <ChevronRight className="size-3.5" />
-                </Link>
               </div>
 
               {/* Department Officer */}
@@ -436,12 +428,6 @@ export default function Landing() {
                     Manage water supply pressure, optimize solid waste truck routing via OR-Tools, and dispatch field workers.
                   </p>
                 </div>
-                <Link
-                  href="/login"
-                  className="mt-6 inline-flex items-center gap-1.5 text-xs font-semibold text-[#8BA3C5] hover:text-[#FFFFFF] transition-colors"
-                >
-                  Department Sign In <ChevronRight className="size-3.5" />
-                </Link>
               </div>
 
               {/* Citizen */}
@@ -455,12 +441,6 @@ export default function Landing() {
                     Report road potholes, garbage accumulation, or water disruptions with photo uploads and map pins.
                   </p>
                 </div>
-                <Link
-                  href="/join"
-                  className="mt-6 inline-flex items-center gap-1.5 text-xs font-semibold text-[#8BA3C5] hover:text-[#FFFFFF] transition-colors"
-                >
-                  Join as Resident <ChevronRight className="size-3.5" />
-                </Link>
               </div>
             </div>
           </div>
@@ -480,11 +460,6 @@ export default function Landing() {
             <span className="text-[#495B7D]">· Intelligence for Better Cities</span>
           </div>
 
-          <div className="flex items-center gap-6">
-            <Link href="/login" className="hover:text-[#FFFFFF] transition-colors">Sign In</Link>
-            <Link href="/register" className="hover:text-[#FFFFFF] transition-colors">Register</Link>
-            <Link href="/join" className="hover:text-[#FFFFFF] transition-colors">Resident Portal</Link>
-          </div>
 
           <p className="text-center sm:text-right text-[#495B7D]">
             Brihanmumbai Municipal Corporation (BMC) data compiled from verified Praja Foundation RTI reports.

@@ -6,14 +6,11 @@ import { InspectionForm } from "@/components/tasks/inspection-form";
 import { Reports, signedPhotos } from "@/components/tasks/reports";
 import { ErrorNote } from "@/components/ui";
 import { requireSession } from "@/lib/auth";
-import { CATEGORY_LABEL, SEVERITIES, STATUS_LABEL, STATUSES, when } from "@/lib/complaints";
-import { ROLE_LABEL } from "@/lib/permissions";
+import { CATEGORY_LABEL, STATUS_LABEL, STATUSES, when } from "@/lib/complaints";
 import { createClient } from "@/lib/supabase/server";
-import { analyseComplaint, complaintAction } from "../actions";
+import { analyseComplaint } from "../actions";
 export const metadata = { title: "Complaint" };
-const inputCls = "w-full rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink placeholder:text-faint focus:border-accent focus:outline-none";
 const btn = "inline-flex items-center justify-center rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-ink hover:brightness-110";
-const btnQuiet = "inline-flex items-center justify-center rounded-lg border border-line px-4 py-2 text-sm text-ink hover:bg-raised";
 export default async function ComplaintPage({ params, searchParams }) {
     const session = await requireSession();
     const { id } = await params;
@@ -151,47 +148,19 @@ export default async function ComplaintPage({ params, searchParams }) {
 
         {/* actions */}
         <aside className="space-y-4">
-          {staff && ["submitted", "classified", "assigned"].includes(c.status) ? (<form action={complaintAction} className="space-y-3 rounded-xl border border-line bg-panel p-5">
-              <h2 className="text-sm font-medium">{c.status === "assigned" ? "Reassign" : "Review and assign"}</h2>
-              <input type="hidden" name="id" value={c.id}/>
-              <input type="hidden" name="action" value="assign"/>
-              <label className="block text-xs text-muted">
-                Category
-                <select name="category" defaultValue={c.category_id ?? ""} className={`mt-1 ${inputCls}`}>
-                  {d.categories.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
-                </select>
-              </label>
-              <label className="block text-xs text-muted">
-                Priority
-                <select name="severity" defaultValue={c.severity} className={`mt-1 ${inputCls}`}>
-                  {SEVERITIES.map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}
-                </select>
-              </label>
-              <label className="block text-xs text-muted">
-                Assign to
-                <select name="assignee" required defaultValue={c.assignee_id ?? ""} className={`mt-1 ${inputCls}`}>
-                  <option value="" disabled>Choose a staff member</option>
-                  {d.staff.map((u) => <option key={u.id} value={u.id}>{u.name} · {ROLE_LABEL[u.role] ?? u.role}</option>)}
-                </select>
-              </label>
-              <label className="block text-xs text-muted">
-                Note (optional)
-                <textarea name="note" rows={2} className={`mt-1 ${inputCls}`}/>
-              </label>
-              <button type="submit" className={`w-full ${btn}`}>Confirm and assign</button>
-            </form>) : null}
-
+          {(staff || mine) && c.status !== "verified" ? (<div className="rounded-xl border border-line bg-panel p-5 text-sm">
+              <h2 className="font-medium">Next step</h2>
+              <p className="mt-1 text-xs text-muted">
+                {c.status === "submitted" || c.status === "classified" ? "Review the category and priority, then assign it."
+                  : c.status === "assigned" ? "The assignee starts work." : c.status === "in_progress" ? "The assignee marks it resolved."
+                  : "An officer verifies the fix and closes it."}
+              </p>
+              <Link href={staff ? `/work?type=complaint&stage=all` : "/employee"} className={`mt-3 w-full ${btn}`}>{staff ? "Do it in Work" : "Do it in My work"}</Link>
+            </div>) : null}
           {(staff || mine) && (c.status === "assigned" || c.status === "in_progress") ? (<section className="space-y-3 rounded-xl border border-line bg-panel p-5">
               <h2 className="text-sm font-medium">Inspection report</h2>
               <InspectionForm complaint={c.id}/>
             </section>) : null}
-          {(staff || mine) && c.status === "assigned" ? (<StepForm id={c.id} action="start" title="Start work" button="Mark in progress"/>) : null}
-          {(staff || mine) && c.status === "in_progress" ? (<StepForm id={c.id} action="resolve" title="Resolve" button="Mark resolved" notePlaceholder="What was done"/>) : null}
-          {staff && c.status === "resolved" ? (<>
-              <StepForm id={c.id} action="verify" title="Verify the resolution" button="Verify and close"/>
-              <StepForm id={c.id} action="reopen" title="Not fixed?" button="Reopen" quiet noteRequired notePlaceholder="Why it is being reopened"/>
-            </>) : null}
-
           {!staff && !mine ? (<div className="rounded-xl border border-line bg-panel p-5 text-xs leading-relaxed text-muted">
               {c.status === "verified"
                 ? "This complaint has been resolved and verified."
@@ -260,13 +229,4 @@ function AiPanel({ c, categories }) {
           <p className="text-xs text-faint">Analysed {when(c.ai_analysed_at)} · {c.ai_model}. Suggestions only: confirm or change them when assigning.</p>
         </dl>)}
     </section>);
-}
-function StepForm({ id, action, title, button, quiet = false, noteRequired = false, notePlaceholder = "Note (optional)", }) {
-    return (<form action={complaintAction} id={action} className="scroll-mt-20 space-y-3 rounded-xl border border-line bg-panel p-5">
-      <h2 className="text-sm font-medium">{title}</h2>
-      <input type="hidden" name="id" value={id}/>
-      <input type="hidden" name="action" value={action}/>
-      <textarea name="note" rows={2} required={noteRequired} placeholder={notePlaceholder} aria-label={notePlaceholder} className={inputCls}/>
-      <button type="submit" className={`w-full ${quiet ? btnQuiet : btn}`}>{button}</button>
-    </form>);
 }
