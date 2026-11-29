@@ -5,7 +5,8 @@ from typing import Any
 import httpx
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
@@ -13,6 +14,7 @@ from sqlalchemy.exc import DBAPIError
 from . import __version__
 from . import accounts
 from . import environment as env
+from . import traffic_live
 from .assistant.orchestrator import answer_question
 from .auth import User, current_officer, current_user
 from .config import Settings, get_settings
@@ -31,6 +33,7 @@ app = FastAPI(title="CivicOS API", version=__version__,
 app.add_middleware(CORSMiddleware, allow_origins=get_settings().cors_origins,
                    allow_origin_regex=get_settings().cors_origin_regex or None, allow_methods=["*"],
                    allow_headers=["authorization", "content-type"])
+app.add_middleware(GZipMiddleware, minimum_size=2048)  # map data and live feeds are large JSON
 
 
 @app.exception_handler(DBAPIError)
@@ -295,6 +298,28 @@ def environment_aqi(lat: float | None = None, lon: float | None = None,
 def environment_stations(settings: Settings = Depends(get_settings)) -> dict[str, Any]:
     """Every monitoring station in the city with its current AQI (US scale), worst first."""
     return _live("stations", lambda: env.get_stations(_http, settings.waqi_token))
+
+
+@app.get("/v1/traffic/live")
+def traffic_live_now(user: User = Depends(current_user), settings: Settings = Depends(get_settings)) -> dict[str, Any]:
+    """Live congestion on the main corridors and current incidents (TomTom), refreshed every 20 minutes."""
+    try:
+        return traffic_live.get_live(_http, settings.tomtom_api_key)
+    except env.EnvironmentError_ as e:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"Live traffic is unavailable right now ({e}).") from e
+
+
+@app.get("/v1/traffic/tiles/{z}/{x}/{y}.png")
+def traffic_tile(z: int, x: int, y: int, user: User = Depends(current_user),
+                 settings: Settings = Depends(get_settings)) -> Response:
+    """Traffic flow overlay tiles for the city's maps. Proxied so the TomTom key never reaches the browser."""
+    if not traffic_live.tile_allowed(z, x, y):
+        return Response(status_code=204)
+    try:
+        png = traffic_live.flow_tile(_http, settings.tomtom_api_key, z, x, y)
+    except env.EnvironmentError_ as e:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(e)) from e
+    return Response(png, media_type="image/png", headers={"cache-control": "private, max-age=300"})
 
 
 # ---------------------------------------------------------------------------------------------------------------

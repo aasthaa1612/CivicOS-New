@@ -5,6 +5,7 @@ import { KpiCard } from "@/components/dashboard/panels";
 import { ModuleFilters } from "@/components/module-filters";
 import { MultiLineChart } from "@/components/ops/charts";
 import { OpsMap } from "@/components/ops/ops-map";
+import { LiveTraffic } from "@/components/ops/live-traffic";
 import { ModelCard, OpsBanner } from "@/components/ops/panels";
 import { Simulator } from "@/components/ops/simulator";
 import { requireSession } from "@/lib/auth";
@@ -29,6 +30,7 @@ export default async function TrafficPage({ searchParams }) {
         <h1 className="text-2xl font-semibold tracking-tight">Traffic</h1>
         <p className="mt-1 text-sm text-muted">Road network · congestion now and in 15, 30 and 60 minutes · peak hours · incidents · what-if simulation</p>
       </div>
+      <LiveTraffic/>
       <OpsBanner status={status} role={session.role} back="/traffic" apiReady={apiReady} note={noteOf(sp)} hasData={hasData}/>
     </>);
     if (error || !d || !hasData) {

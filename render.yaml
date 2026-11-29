@@ -34,6 +34,9 @@ services:
         sync: false
       - key: WAQI_TOKEN
         sync: false
+      # Live traffic: corridor speeds, incidents and the map overlay (developer.tomtom.com, free tier)
+      - key: TOMTOM_API_KEY
+        sync: false
       # Separate vector database (optional): Qdrant Cloud. Leave VECTOR_STORE as pgvector to search inside Supabase.
       - key: VECTOR_STORE
         value: pgvector

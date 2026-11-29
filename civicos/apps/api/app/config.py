@@ -54,6 +54,8 @@ class Settings(BaseSettings):
     # Live weather and air quality (app/environment.py). Both optional: without them Open-Meteo (no key) is used.
     openweather_api_key: str | None = None   # home.openweathermap.org/api_keys
     waqi_token: str | None = None            # aqicn.org/data-platform/token/ - station AQI
+    # Live traffic (app/traffic_live.py): corridor speeds, incidents and the map overlay. developer.tomtom.com
+    tomtom_api_key: str | None = None
 
     cors_origins: list[str] = ["http://localhost:3000"]
     # Also allowed: any origin matching this pattern (Vercel production and preview URLs). The API authenticates with

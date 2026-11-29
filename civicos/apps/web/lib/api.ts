@@ -60,3 +60,16 @@ export async function callApi<T>(path: string, body?: unknown, timeoutMs = 120_0
 export function publicApi<T>(method: "GET" | "POST", path: string, body?: unknown, timeoutMs = 90_000): Promise<T> {
   return request<T>(method, path, body, null, timeoutMs);
 }
+
+/** GET as the signed-in user (live traffic). */
+export async function getApi<T>(path: string, timeoutMs = 90_000): Promise<T> {
+  const supabase = await createClient();
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) throw new ApiError("Sign in again.", 401);
+  return request<T>("GET", path, undefined, session.access_token, timeoutMs);
+}
+
+/** Absolute URL of an API path (map tile templates). */
+export function apiUrl(path: string): string {
+  return `${(process.env.CIVICOS_API_URL ?? "").replace(/\/+$/, "")}${path}`;
+}
