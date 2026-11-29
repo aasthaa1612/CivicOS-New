@@ -40,10 +40,12 @@ export default async function ComplaintsPage({ searchParams }) {
                 : "Complaints assigned to you. Start work, then mark them resolved."}
           </p>
         </div>
-        <Link href="/complaints/new" className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-accent-ink hover:brightness-110">
+        {session.role !== "field_worker" ? (<Link href="/complaints/new" className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-accent-ink hover:brightness-110">
           <Plus className="size-4" aria-hidden="true"/>
           Report a problem
-        </Link>
+        </Link>) : (<Link href="/employee" className="inline-flex items-center gap-2 rounded-lg border border-line px-4 py-2.5 text-sm text-ink hover:bg-raised">
+          Open My work
+        </Link>)}
       </div>
 
       {error ? <p className="rounded-xl border border-line bg-panel p-6 text-sm text-muted">The complaints query failed: {error.message}</p> : null}

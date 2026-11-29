@@ -1,5 +1,6 @@
 import "./page.css";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ReportForm } from "@/components/complaints/report-form";
 import { ErrorNote } from "@/components/ui";
 import { requireSession } from "@/lib/auth";
@@ -9,6 +10,8 @@ import { MunicipalityPicker, pickOrg } from "@/components/municipality-picker";
 export const metadata = { title: "Report a problem" };
 export default async function NewComplaintPage({ searchParams }) {
     const session = await requireSession();
+    if (session.role === "field_worker")
+        redirect("/employee"); // field workers work on complaints; residents and officers file them
     const sp = await searchParams;
     const { error } = sp;
     const supabase = await createClient();
