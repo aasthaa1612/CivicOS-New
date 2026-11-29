@@ -36,7 +36,7 @@ export default async function EmployeesPage({ searchParams }) {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <KpiCard icon={Users} label="Employees" value={String(staff.length)} note="Officers and field workers"/>
         <KpiCard icon={Briefcase} label="Open assignments" value={String(openTotal)} note="Assigned or in progress"/>
-        <KpiCard icon={Inbox} label="Waiting to be assigned" value={String(d.unassigned ?? 0)} note={<Link href="/complaints?status=classified" className="text-accent hover:underline">Assign them</Link>}/>
+        <KpiCard icon={Inbox} label="Waiting to be assigned" value={String(d.unassigned ?? 0)} note={<Link href="/work?stage=to_assign" className="text-accent hover:underline">Assign them</Link>}/>
         <KpiCard icon={UserPlus} label="Departments" value={String(d.departments.length)} note="Officers can be limited to one"/>
       </div>
 

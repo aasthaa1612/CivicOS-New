@@ -50,7 +50,7 @@ export default async function EmployeePortal({ searchParams }) {
             {session.fullName} · {ROLE_LABEL[session.role] ?? session.role}. Complaints and tasks assigned to you, with the next step for each.
           </p>
         </div>
-        {officer ? <Link href="/complaints?status=classified" className={quiet}>Complaints waiting to be assigned</Link> : null}
+        {officer ? <Link href="/work?stage=to_assign" className={quiet}>Work waiting to be assigned</Link> : null}
       </div>
 
       {sp.done && DONE[sp.done] ? <p role="status" className="rounded-lg border border-accent/40 bg-accent/10 px-3 py-2 text-sm text-ink">{DONE[sp.done]}</p> : null}

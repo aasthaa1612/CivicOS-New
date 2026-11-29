@@ -1,5 +1,6 @@
 import "./page.css";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Plus } from "lucide-react";
 import { SeverityBadge, StatusBadge } from "@/components/complaints/badges";
 import { requireSession } from "@/lib/auth";
@@ -11,6 +12,10 @@ import { complaintAction } from "./actions";
 export const metadata = { title: "Complaints" };
 export default async function ComplaintsPage({ searchParams }) {
     const session = await requireSession();
+    if (session.role === "field_worker")
+        redirect("/employee");
+    if (session.role !== "citizen")
+        redirect("/work?type=complaint");
     const sp = await searchParams;
     const status = typeof sp.status === "string" && STATUSES.includes(sp.status) ? sp.status : null;
     const supabase = await createClient();

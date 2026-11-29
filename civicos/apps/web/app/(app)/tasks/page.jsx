@@ -1,5 +1,6 @@
 import "./page.css";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { SeverityBadge, StatusBadge } from "@/components/complaints/badges";
 import { requireSession } from "@/lib/auth";
 import { when } from "@/lib/complaints";
@@ -9,7 +10,12 @@ import { KIND_LABEL, TASK_KINDS, TASK_STATUS_LABEL } from "@/lib/tasks";
 import { createTask } from "./actions";
 export const metadata = { title: "Tasks" };
 const input = "w-full rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink placeholder:text-faint focus:border-accent focus:outline-none";
+// work orders are listed with complaints in Work; officers go there, field workers to My work
 export default async function TasksPage({ searchParams }) {
+    {
+        const s0 = await requireSession();
+        redirect(s0.role === "field_worker" ? "/employee" : "/work?type=task");
+    }
     const session = await requireSession();
     const sp = await searchParams;
     const officer = session.role === "city_admin" || session.role === "dept_officer";

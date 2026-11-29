@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 
 const text = (fd: FormData, key: string) => String(fd.get(key) ?? "").trim();
 const orNull = (v: string) => (v === "" ? null : v);
-const BACK = ["/tasks", "/water/network", "/insights"];
+const BACK = ["/tasks", "/water/network", "/insights", "/work"];
 
 /** Officers create a task, optionally about a complaint, a water anomaly or a recommendation. */
 export async function createTask(formData: FormData) {
