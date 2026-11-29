@@ -1,0 +1,13 @@
+# Netlify: set Base directory to civicos/apps/web in the site settings (or deploy from this folder).
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# single-page app: every route is served by index.html (refreshing /dashboard etc. must not 404)
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

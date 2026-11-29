@@ -230,6 +230,10 @@ export default function Landing() {
     <div className="min-h-screen bg-black text-[#F0ECDD] flex flex-col font-sans selection:bg-[#8BA3C5]/40 selection:text-[#FFFFFF] overflow-x-hidden">
       {/* Floating GooeyNav Header */}
       <header className="fixed top-5 left-0 right-0 z-50 flex items-center justify-center px-4 pointer-events-none">
+        {/* brand, top left: always leads back to the home page */}
+        <div className="pointer-events-auto absolute left-5 top-1/2 hidden -translate-y-1/2 rounded-2xl border border-[#495B7D]/40 bg-[#02122F]/70 px-3 py-2 backdrop-blur-md md:block">
+          <Logo size={28} />
+        </div>
         <div className="pointer-events-auto">
           <GooeyNav
             items={navItems}
