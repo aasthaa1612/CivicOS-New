@@ -1,10 +1,10 @@
-import "server-only";
-import { createClient } from "@supabase/supabase-js";
+// Admin client is not available in a Vite SPA (no server-side service role key).
+// Operations that need the service role key should go through the FastAPI backend.
+// This module exists so imports don't break; it throws at runtime if called.
 
-/** Service-role client. Bypasses RLS: use only in server actions for registration and invites. */
 export function createAdminClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) throw new Error("Missing SUPABASE_SERVICE_ROLE_KEY or NEXT_PUBLIC_SUPABASE_URL.");
-  return createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
+  throw new Error(
+    "createAdminClient() requires SUPABASE_SERVICE_ROLE_KEY which cannot be exposed in a browser app. " +
+    "Use the FastAPI backend (/api) for admin operations, or use supabase.auth.signUp() for registration."
+  );
 }

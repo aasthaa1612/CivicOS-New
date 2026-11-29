@@ -21,6 +21,8 @@ import {
 import { Logo } from "@/components/logo";
 import DarkVeil from "@/src/Reactbits/DarkVeil/DarkVeil";
 import Lanyard from "@/src/Reactbits/Lanyards/Lanyard";
+import SplineScene from "@/src/components/SplineScene";
+import GooeyNav from "@/src/Reactbits/Gooeynav/GooeyNav";
 
 const modules = [
   {
@@ -150,7 +152,7 @@ function LanyardSection() {
               orientation="portrait"
               finish="glossy"
               cornerRadius={0.3}
-              size={0.6}
+              size={0.45}
               anchor={anchor}
               strapLength={0.5}
               strapColor="#111111"
@@ -180,14 +182,34 @@ function LanyardSection() {
       {/* Name labels — rendered above everything, non-interactive */}
       <div
         style={{
-          position: 'absolute', bottom: 0, left: 0, right: 0, zIndex: 11,
+          position: 'absolute', bottom: '2.5rem', left: 0, right: 0, zIndex: 11,
           display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', pointerEvents: 'none',
         }}
       >
         {TEAM.map(({ name, role }) => (
-          <div key={name} className="text-center pb-3">
-            <span className="text-base font-bold text-[#F0ECDD]">{name}</span>
-            <p className="text-xs text-[#8BA3C5]">{role}</p>
+          <div key={name} className="flex flex-col items-center justify-center px-2 text-center select-none">
+            <div
+              style={{
+                backgroundColor: 'rgba(13, 27, 56, 0.85)',
+                borderColor: 'rgba(139, 163, 197, 0.35)',
+                backdropFilter: 'blur(12px)',
+                WebkitBackdropFilter: 'blur(12px)',
+              }}
+              className="inline-flex flex-col items-center border px-5 py-2.5 rounded-2xl shadow-xl shadow-black/60"
+            >
+              <span
+                style={{ color: '#F0ECDD' }}
+                className="text-base sm:text-lg font-bold tracking-wide drop-shadow"
+              >
+                {name}
+              </span>
+              <p
+                style={{ color: '#8BA3C5' }}
+                className="text-[10px] sm:text-[11px] font-medium tracking-widest uppercase mt-0.5"
+              >
+                {role}
+              </p>
+            </div>
           </div>
         ))}
       </div>
@@ -196,13 +218,42 @@ function LanyardSection() {
 }
 
 export default function Landing() {
+  const navItems = [
+    { label: "Overview", href: "#overview" },
+    { label: "Platform", href: "#platform" },
+    { label: "Team", href: "#team" },
+    { label: "Sign In", href: "/login" },
+    { label: "Sign Up", href: "/register" },
+  ];
+
   return (
     <div className="min-h-screen bg-black text-[#F0ECDD] flex flex-col font-sans selection:bg-[#8BA3C5]/40 selection:text-[#FFFFFF] overflow-x-hidden">
-      {/* Section 1: Team Lanyards */}
-      <LanyardSection />
+      {/* Floating GooeyNav Header */}
+      <header className="fixed top-5 left-0 right-0 z-50 flex items-center justify-center px-4 pointer-events-none">
+        <div className="pointer-events-auto">
+          <GooeyNav
+            items={navItems}
+            initialActiveIndex={0}
+            theme="dark"
+            color="#8BA3C5"
+            activeTextColor="#02122F"
+            colors={['#8BA3C5', '#F0ECDD', '#495B7D']}
+            size="sm"
+            frame={true}
+            gooeyness={0.6}
+            animationTime={650}
+            hoverEffect={true}
+          />
+        </div>
+      </header>
+
+      {/* Section 1: Spline 3D Experience (Full Viewport Height) */}
+      <section className="relative w-full h-screen overflow-hidden border-b border-[#495B7D]/20 bg-black">
+        <SplineScene scene="https://prod.spline.design/W6IaiEvZlAWWeBgH/scene.splinecode" />
+      </section>
 
       {/* Section 2: Hero Section with Interactive DarkVeil Canvas */}
-      <section className="relative w-full h-screen flex items-center justify-center overflow-hidden border-b border-[#495B7D]/30 bg-black">
+      <section id="overview" className="relative w-full h-screen flex items-center justify-center overflow-hidden border-b border-[#495B7D]/30 bg-black">
         {/* DarkVeil Background layer */}
         <div className="absolute inset-0 z-0 pointer-events-auto">
           <DarkVeil
@@ -253,15 +304,15 @@ export default function Landing() {
               href="/register"
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 rounded-xl bg-[#8BA3C5] px-7 py-4 text-base font-semibold text-[#02122F] shadow-lg shadow-[#8BA3C5]/20 hover:bg-[#FFFFFF] transition-all hover:scale-[1.02]"
             >
-              Register a Municipality
-              <ArrowRight className="size-5" />
+              <span>Register a Municipality</span>
+              <ArrowRight className="size-5 text-[#02122F]" />
             </Link>
             <Link
               href="/join"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 rounded-xl border border-[#495B7D]/60 bg-[#0d1b38]/85 px-7 py-4 text-base font-semibold text-[#F0ECDD] shadow-sm hover:bg-[#152445] hover:border-[#8BA3C5]/60 transition-all frosted-glass-dark"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 rounded-xl border border-[#8BA3C5]/40 bg-[#0d1b38]/90 px-7 py-4 text-base font-semibold text-[#F0ECDD] shadow-lg shadow-black/30 hover:bg-[#152445] hover:border-[#8BA3C5] hover:text-[#FFFFFF] transition-all"
             >
               <Users2 className="size-5 text-[#8BA3C5]" />
-              File a Citizen Report
+              <span className="text-[#F0ECDD]">File a Citizen Report</span>
             </Link>
           </div>
 
@@ -284,7 +335,7 @@ export default function Landing() {
       </section>
 
       {/* Main Body Content Sections */}
-      <main className="flex-1 bg-[#02122F]">
+      <main id="platform" className="flex-1 bg-[#02122F]">
         <section className="relative mx-auto max-w-7xl px-6 pt-12 pb-24 sm:pb-32 subtle-grid-dark">
           {/* Quick Metrics Ticker */}
           <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
@@ -411,6 +462,11 @@ export default function Landing() {
           </div>
         </section>
       </main>
+
+      {/* Team Lanyards Section (Placed right before Footer) */}
+      <div id="team">
+        <LanyardSection />
+      </div>
 
       {/* Footer */}
       <footer className="border-t border-[#495B7D]/40 bg-[#02122F]/90 py-10 text-xs text-[#8BA3C5]">
